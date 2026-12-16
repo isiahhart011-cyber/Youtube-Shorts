@@ -92,6 +92,20 @@ def to_srt(lines: list[dict]) -> str:
                      for i, l in enumerate(lines, start=1))
 
 
+def clip_signals(settings: Settings | None, clip) -> dict:
+    """The Clip Selector's engagement signals (hook, curiosity, emotion, payoff, shareability) for a clip."""
+    if settings is None:
+        return {}
+    path = settings.job_dir(clip.job_id) / "clips.json"
+    try:
+        for row in json.loads(path.read_text(encoding="utf-8")):
+            if row.get("clip_id") == clip.id:
+                return row.get("signals") or {}
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
 def clip_dict(conn, clip, settings: Settings | None = None) -> dict:
     row = conn.execute("SELECT title_alternatives FROM clips WHERE id=?", (clip.id,)).fetchone()
     upload = conn.execute("SELECT video_id, url, status, privacy, publish_at FROM uploads WHERE clip_id=? ORDER BY id DESC LIMIT 1",
@@ -106,6 +120,7 @@ def clip_dict(conn, clip, settings: Settings | None = None) -> dict:
         "thumb_url": f"/media/clips/{clip.id}/thumb" if clip.thumb_path else None,
         "upload": dict(upload) if upload else None,
         "has_captions": bool(settings and words_path(settings, clip).exists()),
+        "signals": clip_signals(settings, clip),
     }
 
 

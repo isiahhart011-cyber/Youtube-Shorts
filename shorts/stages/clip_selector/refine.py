@@ -23,6 +23,7 @@ class Candidate:
     title: str = ""
     selected_by: str = "llm"
     notes: list[str] = field(default_factory=list)
+    signals: dict[str, float] = field(default_factory=dict)
 
     @property
     def duration(self) -> float:

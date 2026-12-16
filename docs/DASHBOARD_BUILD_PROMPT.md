@@ -73,6 +73,10 @@ the agents in shorts/stages/*  (unchanged)
 
 Dark mission-control style from cairo's two references: deep navy ground, panels with thin borders, one neon colour per agent (cyan, orange, blue, green, pink, yellow), hexagon agent icons with play, check and hourglass status rings, pipeline lanes along the bottom like the timeline in reference 1, and a team-lead card in the middle like reference 2. Eddie himself is an orange robot with a clapperboard on his head and a camera-lens eye; he says what the team is doing in a speech bubble.
 
+### A4b. How Eddie picks clips
+
+The Clip Selector reads the whole transcript (in chunks of `clip_selector.chunk_minutes`), lists every self-contained moment with viral potential (hot takes, surprising facts, stories with a twist, conflict, humour, quotable lines), sets exact cut points, then scores each from 0 to 10 on hook (first 3 seconds), curiosity, emotion, payoff and shareability and combines them into one score. Once the Analyst stores views and retention, the best and worst performing past Shorts are fed into that scoring so picks follow what your audience actually clicks and watches. The viewer shows these signals as "Why it should get clicks".
+
 ### A5. Demo mode
 
 The same `index.html` runs with no server. When `/api/health` doesn't answer, the page switches to a demo engine in the browser that walks a pasted link through every agent with sample log lines and sample clips (animated word-by-word captions on a placeholder frame). A yellow "Demo" pill and a note at the bottom say so. This is how the hosted demo on Claude works.
