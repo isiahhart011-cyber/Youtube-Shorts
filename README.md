@@ -21,6 +21,23 @@ Scout → Ingest → Clip Selector → Editor → Metadata Writer → Reviewer �
 
 Every stage is resumable: finished work is skipped, a failed stage can be retried alone, and `--force` redoes it. Job state lives in `data/shorts.db` (SQLite). Each job has a folder `data/jobs/<id>/` with its transcript, clips, renders and a `job.log`.
 
+Each agent lives in its own folder under `shorts/stages/`:
+
+```text
+shorts/
+├── cli.py, pipeline.py        # `shorts` command and run_pipeline()
+├── core/                      # config, database, stage runner, Claude client, FFmpeg helpers
+└── stages/
+    ├── scout/                 # Agent 1
+    ├── ingest/                # Agent 2
+    ├── clip_selector/         # Agent 3: topics, locate, score, refine, fallback
+    ├── editor/                # Agent 4: cut, reframe, captions, audio, render
+    ├── metadata/              # Agent 5
+    ├── reviewer/              # Agent 6: checks, llm_check, gate
+    ├── poster/                # Agent 7
+    └── analyst/               # Agent 8 (later)
+```
+
 The full design and the per-agent specs are in [docs/BUILD_PROMPTS.md](docs/BUILD_PROMPTS.md).
 
 ## 2. Install

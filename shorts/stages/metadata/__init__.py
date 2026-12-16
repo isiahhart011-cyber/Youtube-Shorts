@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from shorts.core import db, ffmpeg
 from shorts.core.models import Clip, Job
 from shorts.core.stage import Stage, StageContext, read_json, write_json_atomic
-from shorts.stages.score_text import clip_transcript
+from shorts.core.text import clip_transcript
 
 
 class Metadata(BaseModel):

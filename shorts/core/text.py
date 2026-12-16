@@ -1,4 +1,4 @@
-"""Small transcript helpers shared by several stages."""
+"""Small transcript helpers shared by several agents."""
 from __future__ import annotations
 
 from typing import Any

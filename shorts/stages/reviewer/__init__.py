@@ -10,7 +10,7 @@ from shorts.core.stage import Stage, StageContext, read_json
 from shorts.stages.reviewer import checks as checks_mod
 from shorts.stages.reviewer.gate import decide, notify_discord
 from shorts.stages.reviewer.llm_check import llm_review
-from shorts.stages.score_text import clip_transcript
+from shorts.core.text import clip_transcript
 
 
 class ReviewerStage(Stage):
