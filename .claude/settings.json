@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)", "Bash(uv:*)", "Bash(pytest:*)", "Bash(python:*)",
+      "Bash(ffmpeg:*)", "Bash(ffprobe:*)", "Bash(yt-dlp:*)",
+      "Bash(ls:*)", "Bash(mkdir:*)", "Bash(cat:*)"
+    ],
+    "deny": [
+      "Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)",
+      "Bash(git push --force:*)", "Bash(git push -f:*)"
+    ]
+  }
+}
