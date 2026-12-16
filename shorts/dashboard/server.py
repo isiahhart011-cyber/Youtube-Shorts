@@ -69,7 +69,30 @@ def job_title(settings: Settings, location: str, job_id: int) -> str:
     return Path(location).name if not location.startswith("http") else location
 
 
-def clip_dict(conn, clip) -> dict:
+def words_path(settings: Settings, clip) -> Path:
+    """The Editor's word timings for a clip, relative to the start of the finished Short."""
+    return settings.job_dir(clip.job_id) / "work" / str(clip.id) / "words.json"
+
+
+def caption_lines(settings: Settings, clip) -> list[dict]:
+    """The burned-in caption lines (same grouping as the Editor uses), with start and end in seconds."""
+    from shorts.stages.editor.captions import clean_word, group_words
+    path = words_path(settings, clip)
+    if not path.exists():
+        return []
+    words = json.loads(path.read_text(encoding="utf-8"))
+    lines = group_words(words, settings.editor.captions.words_per_line)
+    return [{"start": round(line[0]["start"], 2), "end": round(line[-1]["end"], 2),
+             "text": " ".join(clean_word(w["word"]) for w in line)} for line in lines]
+
+
+def to_srt(lines: list[dict]) -> str:
+    from shorts.stages.ingest import fmt_srt_time
+    return "\n".join(f"{i}\n{fmt_srt_time(l['start'])} --> {fmt_srt_time(l['end'])}\n{l['text']}\n"
+                     for i, l in enumerate(lines, start=1))
+
+
+def clip_dict(conn, clip, settings: Settings | None = None) -> dict:
     row = conn.execute("SELECT title_alternatives FROM clips WHERE id=?", (clip.id,)).fetchone()
     upload = conn.execute("SELECT video_id, url, status, privacy, publish_at FROM uploads WHERE clip_id=? ORDER BY id DESC LIMIT 1",
                           (clip.id,)).fetchone()
@@ -82,6 +105,7 @@ def clip_dict(conn, clip) -> dict:
         "video_url": f"/media/clips/{clip.id}/video" if clip.render_path else None,
         "thumb_url": f"/media/clips/{clip.id}/thumb" if clip.thumb_path else None,
         "upload": dict(upload) if upload else None,
+        "has_captions": bool(settings and words_path(settings, clip).exists()),
     }
 
 
@@ -137,7 +161,7 @@ def create_app(settings: Settings, start_worker: bool = True) -> FastAPI:
                              "created_at": j.created_at, "updated_at": j.updated_at,
                              "stages": db.stage_statuses(c, j.id),
                              "error": {"stage": err[0], "message": err[1], "hint": err[2]} if err else None,
-                             "clips": [clip_dict(c, cl) for cl in db.list_clips(c, j.id)]})
+                             "clips": [clip_dict(c, cl, settings) for cl in db.list_clips(c, j.id)]})
             from shorts.stages.poster import pacific_date
             used = db.quota_used(c, pacific_date())
             q = settings.poster.quota
@@ -202,7 +226,7 @@ def create_app(settings: Settings, start_worker: bool = True) -> FastAPI:
             get_clip_or_404(c, clip_id)
             gate.approve(c, clip_id, "approved in dashboard")
             runner.feed.add("reviewer", f"clip {clip_id} approved by you")
-            return clip_dict(c, db.get_clip(c, clip_id))
+            return clip_dict(c, db.get_clip(c, clip_id), settings)
         finally:
             c.close()
 
@@ -213,7 +237,7 @@ def create_app(settings: Settings, start_worker: bool = True) -> FastAPI:
             get_clip_or_404(c, clip_id)
             gate.reject(c, clip_id, body.note)
             runner.feed.add("reviewer", f"clip {clip_id} rejected by you: {body.note}")
-            return clip_dict(c, db.get_clip(c, clip_id))
+            return clip_dict(c, db.get_clip(c, clip_id), settings)
         finally:
             c.close()
 
@@ -223,7 +247,7 @@ def create_app(settings: Settings, start_worker: bool = True) -> FastAPI:
         try:
             get_clip_or_404(c, clip_id)
             gate.edit(c, clip_id, title=body.title, description=body.description)
-            return clip_dict(c, db.get_clip(c, clip_id))
+            return clip_dict(c, db.get_clip(c, clip_id), settings)
         finally:
             c.close()
 
@@ -238,6 +262,28 @@ def create_app(settings: Settings, start_worker: bool = True) -> FastAPI:
             c.close()
         runner.submit(Task(clip.job_id, stage="poster"))
         return {"queued": True, "job_id": clip.job_id}
+
+    @app.get("/api/clips/{clip_id}/captions")
+    def captions(clip_id: int) -> dict:
+        c = conn()
+        try:
+            clip = get_clip_or_404(c, clip_id)
+        finally:
+            c.close()
+        lines = caption_lines(settings, clip)
+        return {"lines": lines, "text": " ".join(l["text"] for l in lines)}
+
+    @app.get("/media/clips/{clip_id}/captions.srt", response_class=PlainTextResponse)
+    def captions_srt(clip_id: int) -> PlainTextResponse:
+        c = conn()
+        try:
+            clip = get_clip_or_404(c, clip_id)
+        finally:
+            c.close()
+        lines = caption_lines(settings, clip)
+        if not lines:
+            raise HTTPException(404, "no captions yet")
+        return PlainTextResponse(to_srt(lines), headers={"Content-Disposition": f'attachment; filename="short-{clip_id}.srt"'})
 
     @app.get("/media/clips/{clip_id}/video")
     def clip_video(clip_id: int) -> FileResponse:

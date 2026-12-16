@@ -21,7 +21,7 @@ uv run shorts dashboard        # opens http://127.0.0.1:8000
 | See the agents work | One card per agent (Ingest, Clip Selector, Editor, Metadata Writer, Reviewer, Poster) that lights up while it works and shows its last log lines |
 | Follow a video through the pipeline | A lane per video with a node per stage: done, running, failed |
 | See everything as it happens | A live activity terminal fed by the pipeline's own logging |
-| Review the Shorts | A gallery of 9:16 clips with the burned-in captions playing, title, hashtags, score, the selector's reason and the check results |
+| Review the Shorts | A gallery of 9:16 clips with title, hashtags, score, the selector's reason and the check results. Click a clip to open the big player: the Short with its burned-in captions, the caption lines in sync (click one to jump there), Copy and .srt download for the captions, and the post caption (title, description, hashtags) with Copy |
 | Interact with the agents | Approve, reject (with a note), edit title or description, swap in an alternative title, post, redo any agent for a video, retry a failed video |
 
 ### A2. How it fits the existing code
@@ -65,6 +65,8 @@ the agents in shorts/stages/*  (unchanged)
 | `POST /api/clips/{id}/reject` `{note}` | Reject |
 | `PATCH /api/clips/{id}` `{title?, description?}` | Edit |
 | `POST /api/clips/{id}/post` | Queue the Poster (409 unless approved) |
+| `GET /api/clips/{id}/captions` | The caption lines on the video (from the Editor's word timings) and their full text |
+| `GET /media/clips/{id}/captions.srt` | The same captions as an .srt file |
 | `GET /media/clips/{id}/video`, `/thumb` | The render and thumbnail |
 
 ### A4. Look

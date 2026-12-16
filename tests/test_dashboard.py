@@ -59,6 +59,12 @@ def test_dashboard_runs_pipeline_review_and_post(client, settings):
     clip = job["clips"][0]
     assert clip["status"] == "pending_review" and clip["video_url"]
     assert client.get(clip["video_url"]).status_code == 200
+    assert clip["has_captions"]
+    caps = client.get(f"/api/clips/{clip['id']}/captions").json()
+    assert caps["lines"] and "habits" in caps["text"].lower()
+    assert all(0 <= l["start"] <= l["end"] <= clip["duration"] + 1 for l in caps["lines"])
+    srt = client.get(f"/media/clips/{clip['id']}/captions.srt")
+    assert srt.status_code == 200 and "-->" in srt.text
 
     feed = client.get("/api/activity").json()
     assert any(item["agent"] == "editor" for item in feed)

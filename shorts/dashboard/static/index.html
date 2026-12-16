@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eddie the Editor</title>
-<meta name="claude:search" content="Eddie the Editor is a control room for a YouTube Shorts agent pipeline. Paste a video link and watch six agents download, pick clips, edit them to 9:16 with captions, write titles and hashtags, check quality and post. Dark neon mission-control dashboard with agent cards, pipeline lanes, a live activity terminal and a gallery of ready-to-post vertical clips.">
+<meta name="claude:search" content="Eddie the Editor is a control room for a YouTube Shorts agent pipeline. Paste a video link and watch six agents download, pick clips, edit them to 9:16 with captions, write titles and hashtags, check quality and post. Dark neon mission-control dashboard with agent cards, pipeline lanes, a live activity terminal and a gallery of ready-to-post vertical clips with a large player that shows the burned-in captions beside a synced caption list and the post caption.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -115,8 +115,8 @@ main{padding:18px clamp(14px,2.4vw,28px) 40px;display:grid;gap:18px;max-width:15
 .term .WARNING{color:var(--c6)}
 .err{background:color-mix(in srgb,var(--bad) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:10px}
 .err b{color:var(--bad)}
-.clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
-.clip{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;background:#0a1122;border:1px solid var(--line);border-radius:14px;padding:12px}
+.clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+.clip{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;background:#0a1122;border:1px solid var(--line);border-radius:14px;padding:12px}
 .clip.approved{border-color:color-mix(in srgb,var(--c4) 50%,transparent)}
 .clip.uploaded{border-color:var(--c4)}
 .phone{aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#000;position:relative;border:1px solid var(--line2)}
@@ -158,6 +158,30 @@ dialog input,dialog textarea{width:100%;background:#060a14;border:1px solid var(
 dialog textarea{min-height:110px}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .alts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.phone.click{cursor:pointer}
+.phone .play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.15);opacity:0;transition:opacity .2s}
+.phone.click:hover .play{opacity:1}
+.phone .play svg{width:46px;height:46px;color:#fff;filter:drop-shadow(0 2px 8px #000)}
+.capline{font-size:13px;color:var(--ink);background:#060a14;border-left:3px solid var(--c6);border-radius:6px;padding:6px 8px}
+.capline small{display:block;color:var(--dim);font-size:11px}
+#viewDlg{width:min(1060px,96vw);max-height:94vh;padding:0;overflow:hidden}
+.vw{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);max-height:94vh}
+.vw .stage{background:#000;display:grid;place-items:center;padding:14px}
+.vw .stage .phone{height:min(80vh,720px);width:auto;border:0}
+.vw .stage .mock .cap{font-size:clamp(20px,3vw,30px)}
+.vw .stage .mock .hook{font-size:clamp(14px,1.8vw,18px)}
+.vw .side{padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px;max-height:94vh}
+.vw .side h2{font-size:20px;padding-right:40px}
+.xbtn{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;background:var(--panel);border:1px solid var(--line2);font-size:20px;line-height:1;z-index:2}
+.lines{display:grid;gap:4px;max-height:280px;overflow:auto;padding-right:4px}
+.lines button{all:unset;cursor:pointer;display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 8px;border-radius:8px;font-size:14px}
+.lines button:hover{background:var(--panel)}
+.lines button.on{background:color-mix(in srgb,var(--c6) 18%,transparent);color:#fff}
+.lines button span{color:var(--dim);font:12px "JetBrains Mono",monospace;padding-top:2px}
+.box{background:#060a14;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px}
+.box h3{font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.box pre{margin:0;white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;color:var(--ink)}
+@media (max-width:800px){.vw{grid-template-columns:minmax(0,1fr)}.vw .stage .phone{height:auto;width:min(70vw,320px)}#viewDlg{overflow:auto}.vw .side{max-height:none}}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;max-width:90vw}
 .toast.on{opacity:1}
 .sample{font-size:12px;color:var(--c6)}
@@ -278,6 +302,21 @@ uv run shorts init</code><p>Needs Python 3.11+, uv and FFmpeg. Add your ANTHROPI
     <div class="row"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn no" value="ok" type="submit">Reject</button></div>
   </form>
 </dialog>
+<dialog id="viewDlg" aria-label="Watch Short">
+  <button class="xbtn" id="vClose" type="button" aria-label="Close">×</button>
+  <div class="vw">
+    <div class="stage" id="vStage"></div>
+    <div class="side">
+      <span class="status" id="vStatus"></span>
+      <h2 id="vTitle"></h2>
+      <div class="box"><h3>Captions on the video <span style="display:flex;gap:6px"><button class="btn" id="vCopyCap" type="button">Copy text</button><a class="btn" id="vSrt" href="#" style="text-decoration:none">.srt</a></span></h3>
+        <div class="lines" id="vLines"></div></div>
+      <div class="box"><h3>Post caption (title, description, hashtags) <button class="btn" id="vCopyPost" type="button">Copy</button></h3><pre id="vPost"></pre></div>
+      <div class="box" id="vWhy"></div>
+      <div class="cact" id="vAct"></div>
+    </div>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -334,6 +373,7 @@ const live={
   reject:(id,note)=>call('POST',`/api/clips/${id}/reject`,{note}),
   edit:(id,b)=>call('PATCH',`/api/clips/${id}`,b),
   post:id=>call('POST',`/api/clips/${id}/post`),
+  captions:id=>call('GET',`/api/clips/${id}/captions`),
 };
 
 /* ---------------- demo engine (runs in the browser, sample data) ---------------- */
@@ -406,6 +446,7 @@ function makeDemo(){
     approve:async id=>{const[,c]=find(id);c.status='approved';say('reviewer',`clip ${id} approved by you`);return c},
     reject:async(id,n)=>{const[,c]=find(id);c.status='rejected';c.review_note=n;say('reviewer',`clip ${id} rejected by you: ${n}`);return c},
     edit:async(id,b)=>{const[,c]=find(id);if(b.title!=null)c.title=b.title;if(b.description!=null)c.description=b.description;return c},
+    captions:async id=>{const c=find(id)[1];if(!c._s||!c.title)return{lines:[],text:''};const w=words(c._s.words),lines=[];for(let i=0;i<w.length;i+=3)lines.push({start:+(i*.38).toFixed(2),end:+(Math.min(i+3,w.length)*.38).toFixed(2),text:w.slice(i,i+3).join(' ')});return{lines,text:w.join(' '),demo:true}},
     post:async id=>{const[j,c]=find(id);if(c.status!=='approved')throw new Error('Approve the clip before posting it.');enqueue({job:j.id,stage:'poster'});return{queued:true}},
   };
 }
@@ -453,13 +494,13 @@ function renderLanes(){
   $('#jobErr').innerHTML=j?.error?`<div class="err"><b>${esc(j.error.stage)} failed:</b> ${esc(j.error.message)}${j.error.hint?`<br><span style="color:var(--mute)">Hint: ${esc(j.error.hint)}</span>`:''}<div style="margin-top:8px"><button class="btn" type="button" data-retry="${j.id}">Retry from ${esc(j.error.stage)}</button></div></div>`:'';
 }
 function words(text){return String(text||'').split(/\s+/).filter(Boolean)}
-function preview(c){
-  if(c.video_url)return`<video src="${esc(c.video_url)}" ${c.thumb_url?`poster="${esc(c.thumb_url)}"`:''} controls preload="none" playsinline></video>`;
+function preview(c,card){
+  if(c.video_url)return card?`<video src="${esc(c.video_url)}#t=0.5" ${c.thumb_url?`poster="${esc(c.thumb_url)}"`:''} muted preload="metadata" playsinline></video>`:`<video id="vVideo" src="${esc(c.video_url)}" controls autoplay playsinline></video>`;
   const s=api._sample?.(c.id);
   if(!s)return`<div class="mock" style="--h1:#1f2b48;--h2:#0b1224"><div class="cap">${c.status==='selected'?'Waiting for the editor':'Rendering…'}</div></div>`;
   return`<div class="mock" style="--h1:${s.h[0]};--h2:${s.h[1]}"><div class="hook">${esc(c.hook_line)}</div>
    <svg viewBox="0 0 100 80"><circle cx="50" cy="26" r="15" fill="#0b1020" opacity=".85"/><path d="M18 80c2-22 15-34 32-34s30 12 32 34z" fill="#0b1020" opacity=".85"/><rect x="62" y="40" width="5" height="18" rx="2.5" fill="#94a3b8" opacity=".7"/></svg>
-   <div class="cap" data-words="${esc(s.words)}"></div></div>`;
+   ${card?`<div class="cap" data-words="${esc(s.words)}"></div>`:'<div class="cap" id="vCap"></div>'}</div>`;
 }
 function renderClips(){
   const all=state.jobs.flatMap(j=>j.clips.map(c=>({...c,jobTitle:j.title})));
@@ -472,13 +513,14 @@ function renderClips(){
   const ids=shown.map(c=>c.id).join(',');
   if(grid.dataset.ids!==ids){grid.innerHTML=shown.map(c=>`<article class="clip" id="clip-${c.id}"></article>`).join('');grid.dataset.ids=ids;clipSig={}}
   for(const c of shown){
-    const sig=JSON.stringify([c.status,c.title,c.hashtags,c.checks,c.video_url,c.upload,c.description]);
+    const sig=JSON.stringify([c.has_captions,c.status,c.title,c.hashtags,c.checks,c.video_url,c.upload,c.description]);
     if(clipSig[c.id]===sig)continue;clipSig[c.id]=sig;
     const el=$('#clip-'+c.id);el.className='clip '+c.status;
     const checks=Object.entries(c.checks||{}).map(([k,v])=>`<span class="${v.ok===false?'x':''}" title="${esc(v.detail)}">${esc(k)}</span>`).join('');
     const label={pending_review:'Needs your OK',approved:c.upload?'Posted (dry run)':'Approved',uploaded:'Live on YouTube',rendered:'Rendered',selected:'Picked',rejected:'Rejected',rejected_auto:'Failed checks'}[c.status]||c.status;
     const up=c.upload?.url?`<a href="${esc(c.upload.url)}" target="_blank" rel="noopener">Open on YouTube</a>`:'';
-    el.innerHTML=`<div class="phone">${preview(c)}<span class="badge">${c.duration}s</span></div>
+    const canView=!!(c.video_url||(c.title&&api._sample?.(c.id)));
+    el.innerHTML=`<div class="phone ${canView?'click':''}" ${canView?`data-act="view" data-id="${c.id}" role="button" tabindex="0" aria-label="Watch with captions"`:''}>${preview(c,true)}<span class="badge">${c.duration}s</span>${canView?`<span class="play">${IC.run}</span>`:''}</div>
      <div class="cinfo"><span class="status ${c.status}">${label}</span>
       <h3>${esc(c.title||c.hook_line||'Untitled clip')}</h3>
       <div class="tags">${(c.hashtags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}</div>
@@ -489,6 +531,7 @@ function renderClips(){
       <div class="cact">
        ${c.status==='pending_review'?`<button class="btn ok" data-act="approve" data-id="${c.id}" type="button">Approve</button><button class="btn no" data-act="reject" data-id="${c.id}" type="button">Reject</button>`:''}
        ${c.status==='approved'?`<button class="btn hot" data-act="post" data-id="${c.id}" type="button">${c.upload?'Post again':'Post to YouTube'}</button>`:''}
+       ${canView?`<button class="btn" data-act="view" data-id="${c.id}" type="button">Watch + captions</button>`:''}
        ${c.title&&c.status!=='uploaded'?`<button class="btn" data-act="edit" data-id="${c.id}" type="button">Edit</button>`:''}
       </div></div>`;
   }
@@ -543,6 +586,8 @@ document.addEventListener('click',e=>{
   const redo=e.target.closest('[data-redo]');if(redo&&sel!=null){act(()=>api.rerun(sel,{stage:redo.dataset.redo,force:true}),`Redoing ${redo.dataset.redo.replace('_',' ')} for #${sel}`);return}
   const retry=e.target.closest('[data-retry]');if(retry){act(()=>api.rerun(+retry.dataset.retry,{until:'reviewer'}),'Retrying');return}
   const b=e.target.closest('[data-act]');if(!b)return;const id=+b.dataset.id,a=b.dataset.act;
+  if(a==='view'){openViewer(id);return}
+  if(b.closest('#viewDlg')&&a!=='edit'&&a!=='reject')$('#viewDlg').close();
   if(a==='approve')act(()=>api.approve(id),'Approved. Hit Post when you are ready.');
   if(a==='post')act(()=>api.post(id),'Poster is uploading it.');
   if(a==='reject'){const d=$('#rejDlg');$('#rNote').value='';d.onclose=()=>{if(d.returnValue==='ok')act(()=>api.reject(id,$('#rNote').value||'rejected in dashboard'),'Rejected.')};d.showModal()}
@@ -551,6 +596,41 @@ document.addEventListener('click',e=>{
     $('#eAlts').innerHTML=(c.title_alternatives||[]).map(t=>`<button type="button" class="btn" data-alt="${esc(t)}">${esc(t)}</button>`).join('');
     d.onclose=()=>{if(d.returnValue==='save')act(()=>api.edit(id,{title:$('#eTitle').value,description:$('#eDesc').value}),'Saved.')};d.showModal()}
 });
+/* ---------- clip viewer: big player, captions in sync, post caption ---------- */
+let V=null;
+const fmt=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+function postText(c){return [c.title||'',c.description||'',(c.hashtags||[]).join(' ')].filter(Boolean).join('\n\n')}
+async function openViewer(id){
+  const c=state.jobs.flatMap(j=>j.clips).find(x=>x.id===id);if(!c)return;
+  let cap={lines:[],text:''};try{cap=await api.captions(id)}catch(e){}
+  V={c,cap,t0:performance.now(),cur:-1};
+  $('#vStage').innerHTML=`<div class="phone">${preview(c,false)}</div>`;
+  $('#vTitle').textContent=c.title||c.hook_line||'Untitled clip';
+  const st=$('#vStatus');st.className='status '+c.status;st.textContent=c.status.replace('_',' ');
+  $('#vLines').innerHTML=cap.lines.length?cap.lines.map((l,i)=>`<button type="button" data-i="${i}"><span>${fmt(l.start)}</span>${esc(l.text)}</button>`).join(''):'<div style="color:var(--dim)">Captions appear here once the Editor has rendered this clip.</div>';
+  const srt=$('#vSrt');srt.style.display=(cap.demo||!cap.lines.length)?'none':'';srt.href=`/media/clips/${id}/captions.srt`;
+  $('#vPost').textContent=postText(c)||'Written by the Metadata Writer after editing.';
+  $('#vWhy').innerHTML=`<h3>Why Eddie picked it <span style="color:var(--mute);font-weight:500">score ${c.score.toFixed(2)} · ${c.duration}s</span></h3>${esc(c.reason)}`;
+  $('#vAct').innerHTML=(c.status==='pending_review'?`<button class="btn ok" data-act="approve" data-id="${c.id}" type="button">Approve</button><button class="btn no" data-act="reject" data-id="${c.id}" type="button">Reject</button>`:'')+(c.status==='approved'?`<button class="btn hot" data-act="post" data-id="${c.id}" type="button">Post to YouTube</button>`:'')+(c.title&&c.status!=='uploaded'?`<button class="btn" data-act="edit" data-id="${c.id}" type="button">Edit title</button>`:'');
+  $('#viewDlg').showModal();
+}
+function viewerTick(){
+  if(!V||!$('#viewDlg').open)return;
+  const v=$('#vVideo'),L=V.cap.lines;let t;
+  if(v)t=v.currentTime;else{const total=(L.at(-1)?.end||1)+.6;t=((performance.now()-V.t0)/1000)%total}
+  let i=L.findIndex(l=>t>=l.start&&t<(l.end+.25));
+  const capEl=$('#vCap');
+  if(capEl){if(i<0){capEl.innerHTML='';}else{const w=words(L[i].text),k=Math.min(w.length-1,Math.floor((t-L[i].start)/.38));capEl.innerHTML=w.map((x,j)=>j===k?`<em>${esc(x)}</em>`:esc(x)).join(' ')}}
+  if(i!==V.cur){V.cur=i;document.querySelectorAll('#vLines button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));const on=document.querySelector('#vLines button.on');on?.scrollIntoView({block:'nearest'})}
+}
+setInterval(viewerTick,120);
+$('#vLines').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b||!V)return;const l=V.cap.lines[+b.dataset.i];const v=$('#vVideo');if(v){v.currentTime=l.start;v.play().catch(()=>{})}else V.t0=performance.now()-l.start*1000});
+async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg)}catch(e){toast('Copy was blocked; select the text instead.')}}
+$('#vCopyCap').addEventListener('click',()=>V&&copy(V.cap.text,'Caption text copied.'));
+$('#vCopyPost').addEventListener('click',()=>V&&copy(postText(V.c),'Post caption copied.'));
+$('#vClose').addEventListener('click',()=>$('#viewDlg').close());
+$('#viewDlg').addEventListener('close',()=>{$('#vStage').innerHTML='';V=null});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.phone[data-act]')){e.preventDefault();e.target.click()}});
 $('#eAlts').addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(b)$('#eTitle').value=b.dataset.alt});
 document.querySelectorAll('.rail a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.rail a').forEach(x=>x.classList.remove('on'));a.classList.add('on')}));
 

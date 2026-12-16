@@ -124,7 +124,7 @@ uv run shorts dashboard              # http://127.0.0.1:8000 ; --port 8080, --no
 
 1. Paste a YouTube link, pick your rights (`own`, `permission` or `cc-by`) and where to stop, then press **Start Eddie**.
 2. Watch the six agent cards light up as Ingest, Clip Selector, Editor, Metadata Writer, Reviewer and Poster work. The pipeline lanes and the live activity terminal show every step; a failed stage shows its error, a hint and a **Retry** button. **Redo** on an agent card runs that agent again for the selected video.
-3. In **Ready to post**, play each 9:16 Short with its captions, then **Approve**, **Reject** or **Edit** the title and description (alternative titles are one click).
+3. In **Ready to post**, click a Short to open the big player: the video with its burned-in captions, the caption lines in sync (click to jump, Copy, download .srt) and the post caption (title, description, hashtags) ready to copy. Then **Approve**, **Reject** or **Edit** the title and description (alternative titles are one click).
 4. **Post to YouTube** uploads approved clips through the Poster (dry run until you set `poster.dry_run: false`).
 
 The dashboard uses the same database and stages as the CLI, so `shorts jobs` and `shorts review` see the same work. It listens only on your computer by default and has no login. Opened without the server (for example as a hosted page), it runs a demo with sample data. Plan and build prompt: [docs/DASHBOARD_BUILD_PROMPT.md](docs/DASHBOARD_BUILD_PROMPT.md).
