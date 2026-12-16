@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eddie the Editor</title>
+<meta name="claude:search" content="Eddie the Editor is a control room for a YouTube Shorts agent pipeline. Paste a video link and watch six agents download, pick clips, edit them to 9:16 with captions, write titles and hashtags, check quality and post. Dark neon mission-control dashboard with agent cards, pipeline lanes, a live activity terminal and a gallery of ready-to-post vertical clips.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#070b16;--bg2:#0b1224;--panel:#0f172b;--panel2:#131d36;--line:#1f2b48;--line2:#2a3a60;--ink:#e8edf7;--mute:#93a0bd;--dim:#5f6d8d;
+--eddie:#ff7a1a;--c1:#22d3ee;--c2:#fb923c;--c3:#60a5fa;--c4:#4ade80;--c5:#f472b6;--c6:#facc15;--bad:#f87171;--r:14px}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(1200px 600px at 70% -10%,#13254f 0%,transparent 60%),var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+a{color:var(--c1)}
+.app{display:grid;grid-template-columns:68px minmax(0,1fr);min-height:100vh}
+.rail{background:#060a14;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0;position:sticky;top:0;height:100vh}
+.rail .logo{width:44px;height:44px;margin-bottom:14px}
+.rail a{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--dim);text-decoration:none}
+.rail a:hover,.rail a.on{background:var(--panel2);color:var(--eddie)}
+.rail svg{width:22px;height:22px}
+.rail .grow{flex:1}
+main{padding:18px clamp(14px,2.4vw,28px) 40px;display:grid;gap:18px;max-width:1500px;width:100%}
+.top{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(26px,3.2vw,38px)}
+.top h1 span{color:var(--eddie)}
+.top p{margin:2px 0 0;color:var(--mute)}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px;color:var(--mute)}
+.pill b{color:var(--ink);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.dot.live{background:var(--c4);box-shadow:0 0 10px var(--c4)}
+.dot.demo{background:var(--c6);box-shadow:0 0 10px var(--c6)}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.panel h2{font-size:18px;display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.panel h2 small{font:500 13px Inter,sans-serif;color:var(--dim)}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}
+.launch{position:relative;overflow:hidden;border-color:#3b2a1d;background:radial-gradient(500px 220px at 0% 0%,rgba(255,122,26,.18),transparent 70%),linear-gradient(180deg,var(--panel2),var(--panel))}
+.launch h2{font-size:clamp(20px,2.2vw,26px)}
+.launch p{color:var(--mute);margin:0 0 14px;max-width:60ch}
+.urlrow{display:flex;gap:10px;flex-wrap:wrap}
+.urlrow input{flex:1 1 280px;height:52px;background:#060a14;border:1px solid var(--line2);border-radius:12px;padding:0 16px;font-size:16px}
+.urlrow input::placeholder{color:var(--dim)}
+.go{height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--eddie);color:#1a0b00;font-weight:700;font-family:"Space Grotesk",sans-serif;font-size:16px;display:flex;align-items:center;gap:8px;box-shadow:0 0 24px rgba(255,122,26,.35)}
+.go:hover{filter:brightness(1.08)}
+.go:disabled{opacity:.6;cursor:wait}
+.opts{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px;color:var(--mute);font-size:14px}
+.opts label{display:flex;align-items:center;gap:8px}
+.opts select{background:#060a14;border:1px solid var(--line2);border-radius:10px;height:40px;padding:0 10px;font-size:15px}
+.note{font-size:13px;color:var(--dim);margin-top:10px}
+.eddie{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.eddie svg.mascot{width:112px;height:112px}
+.eddie .say{background:#060a14;border:1px solid var(--line2);border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:15px}
+.eddie .say b{color:var(--eddie)}
+.eddie .meta{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mute)}
+.eddie .meta b{color:var(--ink);font:600 20px "Space Grotesk",sans-serif;display:block}
+.blink{animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.agents{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.agent{--c:var(--c1);background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;transition:border-color .3s,box-shadow .3s}
+.agent.working{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 28px color-mix(in srgb,var(--c) 30%,transparent)}
+.agent.failed{border-color:var(--bad)}
+.ahead{display:flex;align-items:center;gap:10px}
+.hex{width:38px;height:38px;flex:none;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 50%,transparent);clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.hex svg{width:18px;height:18px}
+.ahead h3{font-size:15px}
+.ahead .st{margin-left:auto;width:28px;height:28px;border-radius:50%;border:2px solid var(--c);display:grid;place-items:center;color:var(--c);flex:none}
+.ahead .st svg{width:14px;height:14px}
+.agent.idle .st{border-color:var(--line2);color:var(--dim)}
+.agent.failed .st{border-color:var(--bad);color:var(--bad)}
+.agent .job{font-size:13px;color:var(--mute);min-height:3em}
+.viz{height:34px;border-radius:8px;background:#060a14;border:1px solid var(--line);position:relative;overflow:hidden}
+.viz i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--c) 55%,transparent));transition:width .6s}
+.agent.done .viz i{width:100%;background:color-mix(in srgb,var(--c) 22%,transparent)}
+.agent.working .viz i{width:40%;animation:sweep 1.4s linear infinite}
+@keyframes sweep{from{left:-40%}to{left:100%}}
+.viz span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--mute)}
+.alog{font:12px/1.45 "JetBrains Mono",ui-monospace,monospace;color:var(--mute);background:#060a14;border-radius:8px;padding:8px;min-height:72px;max-height:72px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.alog div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alog div:last-child{color:var(--ink)}
+.abtn{display:flex;gap:6px}
+.btn{height:36px;padding:0 12px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--c1)}
+.btn.ok{background:color-mix(in srgb,var(--c4) 18%,var(--panel));border-color:color-mix(in srgb,var(--c4) 50%,transparent)}
+.btn.no{background:color-mix(in srgb,var(--bad) 14%,var(--panel));border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.btn.hot{background:var(--eddie);border-color:var(--eddie);color:#1a0b00;font-weight:700}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+.lanes{display:grid;gap:10px}
+.lane{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:14px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid transparent;background:#0a1122;cursor:pointer;text-align:left;width:100%}
+.lane:hover{border-color:var(--line2)}
+.lane.sel{border-color:var(--eddie);background:#140f12}
+.lane .who b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane .who small{color:var(--dim);font-size:12px}
+.track{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
+.track:before{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:var(--line2)}
+.node{position:relative;display:grid;place-items:center}
+.node span{width:26px;height:26px;border-radius:50%;background:#060a14;border:2px solid var(--line2);display:grid;place-items:center;color:var(--dim)}
+.node svg{width:12px;height:12px}
+.node.done span{border-color:var(--k);color:var(--k);background:color-mix(in srgb,var(--k) 15%,#060a14)}
+.node.running span{border-color:var(--k);color:var(--k);box-shadow:0 0 14px var(--k)}
+.node.failed span{border-color:var(--bad);color:var(--bad)}
+.legend{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-left:204px;font-size:11px;color:var(--dim);text-align:center;margin-bottom:4px}
+.empty{color:var(--dim);font-size:14px;padding:18px;text-align:center;border:1px dashed var(--line2);border-radius:12px}
+.term{background:#050811;border:1px solid var(--line);border-radius:12px;font:12.5px/1.55 "JetBrains Mono",ui-monospace,monospace;height:300px;overflow:auto;padding:10px 12px}
+.term div{white-space:pre-wrap;word-break:break-word}
+.term .t{color:var(--dim)}
+.term .ERROR{color:var(--bad)}
+.term .WARNING{color:var(--c6)}
+.err{background:color-mix(in srgb,var(--bad) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:10px}
+.err b{color:var(--bad)}
+.clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.clip{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;background:#0a1122;border:1px solid var(--line);border-radius:14px;padding:12px}
+.clip.approved{border-color:color-mix(in srgb,var(--c4) 50%,transparent)}
+.clip.uploaded{border-color:var(--c4)}
+.phone{aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#000;position:relative;border:1px solid var(--line2)}
+.phone video,.phone img{width:100%;height:100%;object-fit:cover;display:block}
+.mock{position:absolute;inset:0;background:linear-gradient(170deg,var(--h1),var(--h2))}
+.mock .hook{position:absolute;top:9%;left:8%;right:8%;text-align:center;font:700 12px/1.2 "Space Grotesk",sans-serif;background:rgba(0,0,0,.55);padding:5px;border-radius:6px}
+.mock svg{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:92%}
+.mock .cap{position:absolute;left:6%;right:6%;top:62%;text-align:center;font:800 15px/1.15 "Space Grotesk",sans-serif;text-transform:uppercase;text-shadow:0 2px 0 #000,0 0 6px #000}
+.mock .cap em{font-style:normal;color:#ffe500}
+.badge{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.65);font-size:11px;padding:2px 7px;border-radius:99px}
+.cinfo{display:flex;flex-direction:column;gap:7px;font-size:13px}
+.cinfo h3{font-size:15px;line-height:1.25}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tags span{background:var(--panel2);border-radius:6px;padding:1px 6px;color:var(--c3);font-size:12px}
+.score{display:flex;align-items:center;gap:8px;color:var(--mute)}
+.score .bar{flex:1;height:6px;border-radius:9px;background:var(--line)}
+.score .bar i{display:block;height:100%;border-radius:9px;background:var(--c4)}
+.why{color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.checks{display:flex;flex-wrap:wrap;gap:4px}
+.checks span{font-size:11px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--c4) 14%,transparent);color:var(--c4)}
+.checks span.x{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.cact{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.status{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;align-self:flex-start;background:var(--panel2);color:var(--mute)}
+.status.pending_review{color:var(--c6)}.status.approved{color:var(--c4)}.status.uploaded{color:#062;background:var(--c4)}.status.rejected,.status.rejected_auto{color:var(--bad)}
+.queue{display:grid;gap:8px}
+.q{display:flex;gap:10px;align-items:center;font-size:14px;padding:8px 10px;border-radius:10px;background:#0a1122}
+.q .dot{background:var(--k,var(--dim))}
+.q span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q small{color:var(--dim)}
+.run{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.run div{background:#060a14;border:1px solid var(--line);border-radius:12px;padding:12px}
+.run b{display:block;margin-bottom:6px;font-family:"Space Grotesk",sans-serif}
+.run code{display:block;font:13px "JetBrains Mono",monospace;color:var(--c1);white-space:pre-wrap}
+.run p{margin:6px 0 0;color:var(--mute);font-size:13px}
+dialog{background:var(--panel2);color:var(--ink);border:1px solid var(--line2);border-radius:16px;padding:20px;width:min(560px,92vw)}
+dialog::backdrop{background:rgba(3,6,14,.7)}
+dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+dialog input,dialog textarea{width:100%;background:#060a14;border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:16px}
+dialog textarea{min-height:110px}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.alts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;max-width:90vw}
+.toast.on{opacity:1}
+.sample{font-size:12px;color:var(--c6)}
+@media (max-width:1250px){.agents{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:980px){.hero,.mid{grid-template-columns:minmax(0,1fr)}.run{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.app{grid-template-columns:minmax(0,1fr)}.rail{display:none}.agents{grid-template-columns:repeat(2,minmax(0,1fr))}.lane{grid-template-columns:minmax(0,1fr)}.legend{margin-left:12px}.clip{grid-template-columns:110px minmax(0,1fr)}.eddie svg.mascot{width:80px;height:80px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Sections">
+    <svg class="logo" viewBox="0 0 64 64" aria-label="Eddie"><use href="#eddie-face"/></svg>
+    <a href="#studio" class="on" title="Studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></a>
+    <a href="#pipeline" title="Pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.5 6h3a4 4 0 0 1 4 4M8.5 18h3a4 4 0 0 0 4-4"/></svg></a>
+    <a href="#clips" title="Ready to post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="m11 9 3 2-3 2z" fill="currentColor"/></svg></a>
+    <a href="#activity" title="Activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 8 4 4-4 4M12 17h7"/></svg></a>
+    <span class="grow"></span>
+    <a href="#run" title="How to run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></a>
+  </nav>
+
+  <main id="studio">
+    <header class="top">
+      <div>
+        <h1>Eddie <span>the Editor</span></h1>
+        <p>Your YouTube Shorts agent team: paste a video, get ready-to-post Shorts.</p>
+      </div>
+      <div class="pills">
+        <div class="pill"><i class="dot" id="modeDot"></i><b id="mode">Connecting</b></div>
+        <div class="pill">Poster <b id="poster">-</b></div>
+        <div class="pill">Uploads today <b id="quota">-</b></div>
+        <div class="pill">Channel <b id="channel">-</b></div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <form class="panel launch" id="launch">
+        <h2>Paste a YouTube video and Eddie starts cutting</h2>
+        <p>Eddie downloads it, transcribes it, finds the best 15 to 60 second moments, edits them to 9:16 with captions, writes the titles and hashtags, checks them, and waits for your OK before posting.</p>
+        <div class="urlrow">
+          <input id="url" type="url" required autocomplete="off" placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube video link">
+          <button class="go" id="goBtn" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Start Eddie</button>
+        </div>
+        <div class="opts">
+          <label>I have the rights: <select id="rights" aria-label="Rights"><option value="own">It's my video</option><option value="permission">I have permission</option><option value="cc-by">Creative Commons (CC BY)</option></select></label>
+          <label>Stop after <select id="until" aria-label="Stop after"><option value="reviewer">review (I approve first)</option><option value="poster">posting approved clips</option><option value="editor">editing</option></select></label>
+        </div>
+        <div class="note">Only use videos you own or have permission to reuse. Uploads go to YouTube as private until you publish them.</div>
+      </form>
+
+      <div class="panel eddie">
+        <svg class="mascot" viewBox="0 0 64 64" role="img" aria-label="Eddie the Editor"><use href="#eddie-face"/></svg>
+        <div>
+          <div class="say" id="say"><b>Eddie:</b> Hi, I'm Eddie. Paste a link and I'll get the team cutting.</div>
+          <div class="meta">
+            <div><b id="mJobs">0</b>videos</div>
+            <div><b id="mClips">0</b>Shorts made</div>
+            <div><b id="mReview">0</b>need your OK</div>
+            <div><b id="mPosted">0</b>posted</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="Agents">
+      <div class="agents" id="agents"></div>
+    </section>
+
+    <section class="mid" id="pipeline">
+      <div class="panel">
+        <h2>Pipeline <small>click a video to follow it</small></h2>
+        <div class="legend" id="legend"></div>
+        <div class="lanes" id="lanes"></div>
+        <div id="jobErr"></div>
+      </div>
+      <div class="panel" id="activity">
+        <h2>Live activity <small id="feedInfo"></small></h2>
+        <div class="term" id="term" role="log" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="clips">
+      <h2>Ready to post <small id="clipsInfo"></small></h2>
+      <div class="clips" id="clipGrid"></div>
+    </section>
+
+    <section class="panel" id="run">
+      <h2>Run Eddie on your computer</h2>
+      <div class="run">
+        <div><b>1. Install once</b><code>git clone https://github.com/isiahhart011-cyber/Youtube-Shorts.git
+cd Youtube-Shorts
+uv sync
+uv run shorts init</code><p>Needs Python 3.11+, uv and FFmpeg. Add your ANTHROPIC_API_KEY to .env.</p></div>
+        <div><b>2. Start the dashboard</b><code>uv run shorts dashboard</code><p>Opens http://127.0.0.1:8000. Every run uses the same pipeline as the <code style="display:inline">shorts run</code> command.</p></div>
+        <div><b>3. Post for real</b><code>uv run shorts auth youtube</code><p>Then set <code style="display:inline">poster.dry_run: false</code> in config/config.yaml. Until then, posting only logs the upload.</p></div>
+      </div>
+      <p class="sample" id="demoNote" hidden>You are looking at the demo: it simulates the agents with sample data in your browser. Run it on your computer to process real videos.</p>
+    </section>
+  </main>
+</div>
+
+<dialog id="editDlg">
+  <form method="dialog" id="editForm">
+    <h2 style="font-size:20px">Edit Short</h2>
+    <label for="eTitle">Title (max 100 characters)</label>
+    <input id="eTitle" maxlength="100">
+    <div class="alts" id="eAlts"></div>
+    <label for="eDesc">Description</label>
+    <textarea id="eDesc" maxlength="5000"></textarea>
+    <div class="row"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn hot" id="eSave" value="save" type="submit">Save</button></div>
+  </form>
+</dialog>
+<dialog id="rejDlg">
+  <form method="dialog">
+    <h2 style="font-size:20px">Reject this Short?</h2>
+    <label for="rNote">Why (helps Eddie learn later)</label>
+    <input id="rNote" maxlength="500" placeholder="Weak hook, cut mid-sentence...">
+    <div class="row"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn no" value="ok" type="submit">Reject</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="eddie-face">
+      <g transform="rotate(-12 14 14)"><rect x="8" y="6" width="44" height="11" rx="2.5" fill="#1d2740"/><path d="M14 6h7l-5 11H9zM28 6h7l-5 11h-7zM42 6h7l-5 11h-7z" fill="#e8edf7"/></g>
+      <rect x="8" y="18" width="48" height="38" rx="11" fill="#ff7a1a"/>
+      <rect x="8" y="44" width="48" height="12" rx="6" fill="#e2610a"/>
+      <rect x="14" y="24" width="36" height="20" rx="7" fill="#101a31"/>
+      <circle cx="24" cy="34" r="5" fill="#22d3ee"/><circle cx="25.5" cy="32.5" r="1.6" fill="#e8f9ff"/>
+      <circle cx="40" cy="34" r="6.5" fill="#0a1020" stroke="#60a5fa" stroke-width="2"/><circle cx="40" cy="34" r="3" fill="#60a5fa"/><circle cx="41.3" cy="32.7" r="1" fill="#fff"/>
+      <path d="M27 50q5 3 10 0" stroke="#7a2e00" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <rect x="3" y="28" width="5" height="12" rx="2.5" fill="#e2610a"/><rect x="56" y="28" width="5" height="12" rx="2.5" fill="#e2610a"/>
+    </g>
+  </defs>
+</svg>
+
+<script>
+{
+const AGENTS=[
+ {id:'ingest',name:'Ingest',c:'--c1',job:'Downloads the video and transcribes every word with timings',icon:'<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>'},
+ {id:'clip_selector',name:'Clip Selector',c:'--c2',job:'Finds the strongest 15-60s moments and scores them',icon:'<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5 20 18M8.5 15.5 20 6"/>'},
+ {id:'editor',name:'Editor',c:'--c3',job:'Cuts, reframes to 9:16, burns in captions, levels audio',icon:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 12h4M17 12h4"/>'},
+ {id:'metadata',name:'Metadata Writer',c:'--c4',job:'Writes the title, description and #Shorts hashtags',icon:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>'},
+ {id:'reviewer',name:'Reviewer',c:'--c5',job:'Checks quality, then holds each Short for your OK',icon:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>'},
+ {id:'poster',name:'Poster',c:'--c6',job:'Uploads approved Shorts to YouTube, private or scheduled',icon:'<path d="M4 12 20 4l-4 16-4-6z"/><path d="m12 14 8-10"/>'},
+];
+const IC={
+ run:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',
+ done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg>',
+ failed:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ wait:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>',
+ idle:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3"/></svg>',
+};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const color=id=>`var(${AGENTS.find(a=>a.id===id)?.c||'--eddie'})`;
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3200)}
+
+/* ---------------- live API (served by `shorts dashboard`) ---------------- */
+async function call(method,path,body){
+  const r=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  if(!r.ok){let m=r.statusText;try{const j=await r.json();m=typeof j.detail==='string'?j.detail:(j.detail?.[0]?.msg||m)}catch(e){}throw new Error(m)}
+  const ct=r.headers.get('content-type')||'';return ct.includes('json')?r.json():r.text();
+}
+const live={
+  health:()=>call('GET','/api/health'),
+  state:()=>call('GET','/api/state'),
+  activity:a=>call('GET','/api/activity?after='+a),
+  submit:b=>call('POST','/api/jobs',b),
+  rerun:(id,b)=>call('POST',`/api/jobs/${id}/run`,b),
+  approve:id=>call('POST',`/api/clips/${id}/approve`),
+  reject:(id,note)=>call('POST',`/api/clips/${id}/reject`,{note}),
+  edit:(id,b)=>call('PATCH',`/api/clips/${id}`,b),
+  post:id=>call('POST',`/api/clips/${id}/post`),
+};
+
+/* ---------------- demo engine (runs in the browser, sample data) ---------------- */
+function makeDemo(){
+  const S={jobs:[],feed:[],seq:0,clipId:0,jobId:0,uploads:0,queue:[],cur:null,stage:null};
+  const now=()=>new Date().toISOString().slice(0,19)+'Z';
+  const say=(agent,message,job_id=null,level='INFO')=>S.feed.push({seq:++S.seq,at:now(),level,agent,job_id,message});
+  const SAMPLE=[
+    {hook:'Most advice about focus is backwards',words:'Most advice about focus is backwards. You do not need more willpower, you need fewer choices.',title:'Why willpower is the wrong fix for focus',tags:['#Shorts','#focus','#productivity'],reason:'Opens on a contrarian claim and resolves it in one breath; works without any context.',score:.91,h:['#1e3a8a','#0f172a']},
+    {hook:'The 2-minute rule nobody uses right',words:'If it takes two minutes, do it now. But the real trick is what you do in minute three.',title:'The 2-minute rule, done properly',tags:['#Shorts','#habits','#lifehacks'],reason:'Clear promise in the first line, a twist at the end that rewards watching to the last second.',score:.84,h:['#7c2d12','#111827']},
+    {hook:'I deleted every app for 30 days',words:'For thirty days I deleted every app on my phone. Here is the one I put back first, and why.',title:'30 days with no apps: what I missed first',tags:['#Shorts','#digitalminimalism','#experiment'],reason:'Story hook with a built-in question; ends on a clean sentence boundary.',score:.78,h:['#134e4a','#0b1224']},
+  ];
+  const LINES={
+    ingest:['downloading source with yt-dlp','probe: 1920x1080, 30 fps, 41:12','extracting audio to 16 kHz mono','transcribing with faster-whisper (small, cpu)','transcript: 612 segments, 7,904 words'],
+    clip_selector:['chunk 1/2: finding topics','chunk 2/2: finding topics','11 topics found; locating exact cut points','scoring 11 candidates (keep 0.70 and up)','kept 3 clips; snapped cuts to sentence ends'],
+    editor:['clip 1: cutting 00:04:12 to 00:04:49','shot cuts found: 4; tracking faces (YuNet)','trimming pauses longer than 0.6s','burning in animated captions (3 words a line)','loudness: two-pass to -14 LUFS; rendered 3 Shorts 1080x1920'],
+    metadata:['writing title, description and hashtags','clip 1: "Why willpower is the wrong fix for focus"','picking thumbnail frames','added #Shorts to every clip'],
+    reviewer:['checks: size, length, loudness, black frames, captions','checks: cut-off sentences, duplicates','LLM review: 3 pass','3 clips waiting for your approval'],
+    poster:['next publish slot found','DRY RUN: would upload with privacy private','upload request logged (dry run)'],
+  };
+  function newJob(url,rights,until,title){
+    const id=++S.jobId;
+    const j={id,status:'pending',location:url,source_type:'url',title:title||url,rights,created_at:now(),updated_at:now(),stages:{},error:null,clips:[],until};
+    S.jobs.unshift(j);return j;
+  }
+  function addClips(j){
+    j.clips=SAMPLE.map((c,i)=>({id:++S.clipId,job_id:j.id,start_s:252+i*301,end_s:252+i*301+[37,44,29][i],duration:[37,44,29][i],score:c.score,reason:c.reason,hook_line:c.hook,selected_by:'llm',title:null,description:null,hashtags:[],title_alternatives:[],checks:{},status:'selected',review_note:null,video_url:null,thumb_url:null,upload:null,_s:c}));
+  }
+  function stageWork(j,name){
+    if(name==='clip_selector')addClips(j);
+    if(name==='editor')j.clips.forEach(c=>c.status='rendered');
+    if(name==='metadata')j.clips.forEach(c=>{c.title=c._s.title;c.hashtags=c._s.tags;c.description=c._s.words+'\n\nFrom the full episode.';c.title_alternatives=['Stop relying on willpower','Focus is a design problem'];});
+    if(name==='reviewer')j.clips.forEach(c=>{c.checks={size:{ok:true,detail:'1080x1920'},length:{ok:true,detail:c.duration+'s'},loudness:{ok:true,detail:'-14.1 LUFS'},captions:{ok:true,detail:'present'},llm:{ok:true,detail:'pass'}};c.status='pending_review'});
+    if(name==='poster'){const ap=j.clips.filter(c=>c.status==='approved');if(!ap.length){say('poster',`job ${j.id}: nothing approved to upload`,j.id);return}
+      ap.forEach(c=>{S.uploads++;c.upload={video_id:null,url:null,status:'dry_run',privacy:'private',publish_at:null};c.status='approved';say('poster',`DRY RUN clip ${c.id}: upload request logged`,j.id)})}
+  }
+  const ORDER=AGENTS.map(a=>a.id);
+  async function runTask(t){
+    const j=S.jobs.find(x=>x.id===t.job);S.cur=j.id;j.status='running';
+    const names=t.stage?[t.stage]:ORDER.slice(0,ORDER.indexOf(t.until||'reviewer')+1);
+    for(const name of names){
+      if(!t.stage&&j.stages[name]==='done'&&name!=='poster'){say('pipeline',`job ${j.id}: ${name} already done, skipping`,j.id);continue}
+      S.stage=name;j.stages[name]='running';say('pipeline',`job ${j.id}: running ${name}`,j.id);
+      const lines=name==='poster'?[]:LINES[name];
+      for(const l of lines){await sleep(700+Math.random()*700);say(name,l,j.id)}
+      if(name==='ingest'&&j.title.startsWith('http'))j.title='Sample talk: How to actually focus (41 min)';
+      stageWork(j,name);await sleep(400);j.stages[name]='done';
+    }
+    j.status=names.includes('poster')?'done':'pending';j.updated_at=now();
+    say('eddie',`job ${j.id} finished`,j.id);S.cur=null;S.stage=null;
+  }
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  let busy=false;
+  async function pump(){if(busy)return;busy=true;while(S.queue.length){const t=S.queue[0];await runTask(t);S.queue.shift()}busy=false}
+  function enqueue(t){S.queue.push(t);say('eddie',`job ${t.job} queued`,t.job);pump()}
+  // seed: one finished sample video so the board opens mid-use
+  const seed=newJob('https://www.youtube.com/watch?v=sample000001','own','reviewer','Sample talk: The science of habits (52 min)');
+  ORDER.slice(0,5).forEach(n=>{stageWork(seed,n);seed.stages[n]='done'});seed.status='pending';
+  seed.clips.forEach(c=>{c._s=SAMPLE[(c.id-1)%3]});
+  say('eddie','demo mode: sample data, nothing leaves your browser');say('reviewer','3 clips waiting for your approval',1);
+  const clean=j=>({...j,clips:j.clips.map(({_s,...c})=>c)});
+  const find=id=>{for(const j of S.jobs){const c=j.clips.find(c=>c.id===id);if(c)return[j,c]}throw new Error('no clip '+id)};
+  return {
+    demo:true,_sample:id=>{try{return find(id)[1]._s}catch(e){return null}},
+    health:async()=>({mode:'demo',channel:'Demo channel',poster:'dry run',agents:AGENTS}),
+    state:async()=>({jobs:S.jobs.map(clean),worker:{busy:!!S.cur,current_job:S.cur,current_stage:S.stage,queued:S.queue.map(t=>t.job)},quota:{uploads_used:S.uploads,uploads_limit:10}}),
+    activity:async a=>S.feed.filter(f=>f.seq>a),
+    submit:async b=>{const j=newJob(b.url,b.rights,b.until);enqueue({job:j.id,until:b.until});return{job_id:j.id,created:true}},
+    rerun:async(id,b)=>{const j=S.jobs.find(x=>x.id===id);if(b.force&&b.stage)delete j.stages[b.stage];enqueue({job:id,stage:b.stage,until:b.until});return{queued:true}},
+    approve:async id=>{const[,c]=find(id);c.status='approved';say('reviewer',`clip ${id} approved by you`);return c},
+    reject:async(id,n)=>{const[,c]=find(id);c.status='rejected';c.review_note=n;say('reviewer',`clip ${id} rejected by you: ${n}`);return c},
+    edit:async(id,b)=>{const[,c]=find(id);if(b.title!=null)c.title=b.title;if(b.description!=null)c.description=b.description;return c},
+    post:async id=>{const[j,c]=find(id);if(c.status!=='approved')throw new Error('Approve the clip before posting it.');enqueue({job:j.id,stage:'poster'});return{queued:true}},
+  };
+}
+
+/* ---------------- UI ---------------- */
+let api=live, state={jobs:[],worker:{}}, sel=null, lastSeq=0, feed=[], clipSig={};
+
+function agentState(id){
+  const j=state.jobs.find(x=>x.id===sel);const w=state.worker||{};
+  if(w.current_job===sel&&w.current_stage===id)return'working';
+  const s=j?.stages?.[id];
+  if(s==='running')return'working';
+  if(s==='failed')return'failed';
+  if(s==='done'){if(id==='reviewer'&&j.clips.some(c=>c.status==='pending_review'))return'waiting';return'done'}
+  return'idle';
+}
+function renderAgents(){
+  const box=$('#agents');
+  if(!box.children.length)box.innerHTML=AGENTS.map(a=>`<article class="agent idle" id="ag-${a.id}" style="--c:var(${a.c})">
+    <div class="ahead"><div class="hex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${a.icon}</svg></div><h3>${a.name}</h3><div class="st"></div></div>
+    <div class="job">${a.job}</div>
+    <div class="viz"><i></i><span></span></div>
+    <div class="alog"></div>
+    <div class="abtn"><button class="btn" data-redo="${a.id}" type="button" title="Run this agent again on the selected video">Redo</button></div></article>`).join('');
+  for(const a of AGENTS){
+    const el=$('#ag-'+a.id),st=agentState(a.id);
+    el.className='agent '+st;
+    el.querySelector('.st').innerHTML=st==='working'?IC.run:st==='done'?IC.done:st==='failed'?IC.failed:st==='waiting'?IC.wait:IC.idle;
+    el.querySelector('.viz span').textContent={working:'working…',done:'done',failed:'failed',waiting:'waiting for you',idle:'idle'}[st];
+    const lines=feed.filter(f=>f.agent.split('.')[0]===a.id&&(sel==null||f.job_id==null||f.job_id===sel)).slice(-4);
+    el.querySelector('.alog').innerHTML=lines.length?lines.map(l=>`<div title="${esc(l.message)}">› ${esc(l.message.split('\n')[0])}</div>`).join(''):'<div>› standing by</div>';
+    el.querySelector('[data-redo]').disabled=sel==null;
+  }
+}
+function renderLanes(){
+  $('#legend').innerHTML=AGENTS.map(a=>`<span>${a.name.split(' ')[0]}</span>`).join('');
+  const jobs=state.jobs.slice(0,8);
+  $('#lanes').innerHTML=jobs.length?jobs.map(j=>{
+    const nodes=AGENTS.map(a=>{let s=j.stages[a.id]||'';if(state.worker?.current_job===j.id&&state.worker.current_stage===a.id)s='running';
+      return`<div class="node ${s}" style="--k:var(${a.c})" title="${a.name}: ${s||'not started'}"><span>${s==='done'?IC.done:s==='failed'?IC.failed:s==='running'?IC.run:''}</span></div>`}).join('');
+    const q=state.worker?.queued?.includes(j.id)&&state.worker.current_job!==j.id;
+    return`<button type="button" class="lane ${j.id===sel?'sel':''}" data-job="${j.id}"><div class="who"><b>${esc(j.title)}</b><small>#${j.id} · ${esc(q?'queued':j.status)} · ${j.clips.length} clips</small></div><div class="track">${nodes}</div></button>`}).join('')
+    :'<div class="empty">No videos yet. Paste a link above to start.</div>';
+  const j=state.jobs.find(x=>x.id===sel);
+  $('#jobErr').innerHTML=j?.error?`<div class="err"><b>${esc(j.error.stage)} failed:</b> ${esc(j.error.message)}${j.error.hint?`<br><span style="color:var(--mute)">Hint: ${esc(j.error.hint)}</span>`:''}<div style="margin-top:8px"><button class="btn" type="button" data-retry="${j.id}">Retry from ${esc(j.error.stage)}</button></div></div>`:'';
+}
+function words(text){return String(text||'').split(/\s+/).filter(Boolean)}
+function preview(c){
+  if(c.video_url)return`<video src="${esc(c.video_url)}" ${c.thumb_url?`poster="${esc(c.thumb_url)}"`:''} controls preload="none" playsinline></video>`;
+  const s=api._sample?.(c.id);
+  if(!s)return`<div class="mock" style="--h1:#1f2b48;--h2:#0b1224"><div class="cap">${c.status==='selected'?'Waiting for the editor':'Rendering…'}</div></div>`;
+  return`<div class="mock" style="--h1:${s.h[0]};--h2:${s.h[1]}"><div class="hook">${esc(c.hook_line)}</div>
+   <svg viewBox="0 0 100 80"><circle cx="50" cy="26" r="15" fill="#0b1020" opacity=".85"/><path d="M18 80c2-22 15-34 32-34s30 12 32 34z" fill="#0b1020" opacity=".85"/><rect x="62" y="40" width="5" height="18" rx="2.5" fill="#94a3b8" opacity=".7"/></svg>
+   <div class="cap" data-words="${esc(s.words)}"></div></div>`;
+}
+function renderClips(){
+  const all=state.jobs.flatMap(j=>j.clips.map(c=>({...c,jobTitle:j.title})));
+  const shown=all.filter(c=>c.status!=='selected'||c.title).filter(c=>!['rejected','rejected_auto'].includes(c.status)||c.job_id===sel);
+  const order={pending_review:0,approved:1,uploaded:2,rendered:3,selected:4,rejected:5,rejected_auto:6};
+  shown.sort((a,b)=>(a.job_id===sel?0:1)-(b.job_id===sel?0:1)||order[a.status]-order[b.status]||b.score-a.score);
+  $('#clipsInfo').textContent=shown.length?`${shown.filter(c=>c.status==='pending_review').length} waiting for your OK`:'';
+  const grid=$('#clipGrid');
+  if(!shown.length){grid.innerHTML='<div class="empty">Finished Shorts land here with their captions, title and hashtags.</div>';clipSig={};return}
+  const ids=shown.map(c=>c.id).join(',');
+  if(grid.dataset.ids!==ids){grid.innerHTML=shown.map(c=>`<article class="clip" id="clip-${c.id}"></article>`).join('');grid.dataset.ids=ids;clipSig={}}
+  for(const c of shown){
+    const sig=JSON.stringify([c.status,c.title,c.hashtags,c.checks,c.video_url,c.upload,c.description]);
+    if(clipSig[c.id]===sig)continue;clipSig[c.id]=sig;
+    const el=$('#clip-'+c.id);el.className='clip '+c.status;
+    const checks=Object.entries(c.checks||{}).map(([k,v])=>`<span class="${v.ok===false?'x':''}" title="${esc(v.detail)}">${esc(k)}</span>`).join('');
+    const label={pending_review:'Needs your OK',approved:c.upload?'Posted (dry run)':'Approved',uploaded:'Live on YouTube',rendered:'Rendered',selected:'Picked',rejected:'Rejected',rejected_auto:'Failed checks'}[c.status]||c.status;
+    const up=c.upload?.url?`<a href="${esc(c.upload.url)}" target="_blank" rel="noopener">Open on YouTube</a>`:'';
+    el.innerHTML=`<div class="phone">${preview(c)}<span class="badge">${c.duration}s</span></div>
+     <div class="cinfo"><span class="status ${c.status}">${label}</span>
+      <h3>${esc(c.title||c.hook_line||'Untitled clip')}</h3>
+      <div class="tags">${(c.hashtags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}</div>
+      <div class="score">score <div class="bar"><i style="width:${Math.round(c.score*100)}%"></i></div> ${c.score.toFixed(2)}</div>
+      <div class="why" title="${esc(c.reason)}">${esc(c.reason)}</div>
+      ${checks?`<div class="checks">${checks}</div>`:''}
+      <small style="color:var(--dim)">From #${c.job_id} · ${esc(c.jobTitle)}</small>${up}
+      <div class="cact">
+       ${c.status==='pending_review'?`<button class="btn ok" data-act="approve" data-id="${c.id}" type="button">Approve</button><button class="btn no" data-act="reject" data-id="${c.id}" type="button">Reject</button>`:''}
+       ${c.status==='approved'?`<button class="btn hot" data-act="post" data-id="${c.id}" type="button">${c.upload?'Post again':'Post to YouTube'}</button>`:''}
+       ${c.title&&c.status!=='uploaded'?`<button class="btn" data-act="edit" data-id="${c.id}" type="button">Edit</button>`:''}
+      </div></div>`;
+  }
+}
+function renderFeed(newItems){
+  const t=$('#term');const atBottom=t.scrollHeight-t.scrollTop-t.clientHeight<40;
+  t.insertAdjacentHTML('beforeend',newItems.map(f=>`<div class="${esc(f.level)}"><span class="t">${esc((f.at||'').slice(11,19))}</span> <b style="color:${color(f.agent.split('.')[0])}">${esc(f.agent)}</b>${f.job_id?` <span class="t">#${f.job_id}</span>`:''} ${esc(f.message)}</div>`).join(''));
+  while(t.children.length>400)t.firstChild.remove();
+  if(atBottom)t.scrollTop=t.scrollHeight;
+  $('#feedInfo').textContent=feed.length?`${feed.length} events`:'';
+}
+function renderEddie(){
+  const w=state.worker||{},clips=state.jobs.flatMap(j=>j.clips);
+  $('#mJobs').textContent=state.jobs.length;
+  $('#mClips').textContent=clips.filter(c=>c.title).length;
+  $('#mReview').textContent=clips.filter(c=>c.status==='pending_review').length;
+  $('#mPosted').textContent=clips.filter(c=>c.upload||c.status==='uploaded').length;
+  const name=AGENTS.find(a=>a.id===w.current_stage)?.name;
+  let msg;
+  if(w.busy&&name)msg=`<b>Eddie:</b> ${esc(name)} is on video #${w.current_job} now<span class="blink">…</span>${w.queued?.length>1?` ${w.queued.length-1} more in line.`:''}`;
+  else if(+$('#mReview').textContent)msg=`<b>Eddie:</b> ${$('#mReview').textContent} Shorts are ready. Give them a look below and approve the ones you like.`;
+  else if(state.jobs.length)msg='<b>Eddie:</b> All caught up. Paste another link whenever you are ready.';
+  else msg="<b>Eddie:</b> Hi, I'm Eddie. Paste a link and I'll get the team cutting.";
+  $('#say').innerHTML=msg;
+  const q=state.quota;if(q)$('#quota').textContent=`${q.uploads_used} / ${q.uploads_limit}`;
+}
+function render(){
+  if(sel==null||!state.jobs.some(j=>j.id===sel))sel=state.jobs[0]?.id??null;
+  renderEddie();renderAgents();renderLanes();renderClips();
+}
+// caption animation for demo previews
+setInterval(()=>{for(const el of document.querySelectorAll('.cap[data-words]')){const w=words(el.dataset.words);const i=(+(el.dataset.i||0))%w.length;const s=Math.floor(i/3)*3;
+  el.innerHTML=w.slice(s,s+3).map((x,k)=>s+k===i?`<em>${esc(x)}</em>`:esc(x)).join(' ');el.dataset.i=i+1}},380);
+
+async function tick(){
+  try{
+    const [st,items]=await Promise.all([api.state(),api.activity(lastSeq)]);
+    state=st;
+    if(items.length){lastSeq=items[items.length-1].seq;feed.push(...items);if(feed.length>600)feed=feed.slice(-600);renderFeed(items)}
+    render();
+  }catch(e){console.warn(e)}
+}
+async function act(fn,ok){try{await fn();if(ok)toast(ok);await tick()}catch(e){toast(e.message||String(e))}}
+
+$('#launch').addEventListener('submit',e=>{e.preventDefault();
+  const url=$('#url').value.trim();if(!url)return;
+  const b=$('#goBtn');b.disabled=true;
+  act(async()=>{const r=await api.submit({url,rights:$('#rights').value,until:$('#until').value});sel=r.job_id;$('#url').value='';},'Eddie is on it.').finally(()=>b.disabled=false);
+});
+document.addEventListener('click',e=>{
+  const lane=e.target.closest('[data-job]');if(lane){sel=+lane.dataset.job;clipSig={};$('#clipGrid').dataset.ids='';render();return}
+  const redo=e.target.closest('[data-redo]');if(redo&&sel!=null){act(()=>api.rerun(sel,{stage:redo.dataset.redo,force:true}),`Redoing ${redo.dataset.redo.replace('_',' ')} for #${sel}`);return}
+  const retry=e.target.closest('[data-retry]');if(retry){act(()=>api.rerun(+retry.dataset.retry,{until:'reviewer'}),'Retrying');return}
+  const b=e.target.closest('[data-act]');if(!b)return;const id=+b.dataset.id,a=b.dataset.act;
+  if(a==='approve')act(()=>api.approve(id),'Approved. Hit Post when you are ready.');
+  if(a==='post')act(()=>api.post(id),'Poster is uploading it.');
+  if(a==='reject'){const d=$('#rejDlg');$('#rNote').value='';d.onclose=()=>{if(d.returnValue==='ok')act(()=>api.reject(id,$('#rNote').value||'rejected in dashboard'),'Rejected.')};d.showModal()}
+  if(a==='edit'){const c=state.jobs.flatMap(j=>j.clips).find(c=>c.id===id);if(!c)return;const d=$('#editDlg');
+    $('#eTitle').value=c.title||'';$('#eDesc').value=c.description||'';
+    $('#eAlts').innerHTML=(c.title_alternatives||[]).map(t=>`<button type="button" class="btn" data-alt="${esc(t)}">${esc(t)}</button>`).join('');
+    d.onclose=()=>{if(d.returnValue==='save')act(()=>api.edit(id,{title:$('#eTitle').value,description:$('#eDesc').value}),'Saved.')};d.showModal()}
+});
+$('#eAlts').addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(b)$('#eTitle').value=b.dataset.alt});
+document.querySelectorAll('.rail a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.rail a').forEach(x=>x.classList.remove('on'));a.classList.add('on')}));
+
+(async function boot(){
+  let h=null;
+  try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),2500);const r=await fetch('/api/health',{signal:ctl.signal});if(r.ok){const j=await r.json();if(j.mode==='live')h=j}}catch(e){}
+  if(!h){api=makeDemo();h=await api.health();$('#demoNote').hidden=false}
+  $('#mode').textContent=h.mode==='live'?'Live':'Demo';$('#modeDot').className='dot '+(h.mode==='live'?'live':'demo');
+  $('#poster').textContent=h.poster;$('#channel').textContent=h.channel;
+  await tick();setInterval(tick,1500);
+})();
+}
+</script>
+</body>
+</html>
