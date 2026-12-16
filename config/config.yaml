@@ -1,0 +1,97 @@
+# Shorts pipeline settings. Every key is documented in README "Config reference".
+channel:
+  name: "My Channel"
+  niche: "podcast highlights"        # ASSUMED, change me
+  tone: "clear, curious, no clickbait"
+  language: "en"
+  prompt_style: "default"            # folder under config/prompts/
+
+sources:
+  - type: local_folder
+    name: inbox
+    path: data/inbox
+    rights: own                      # own | permission | cc-by (required)
+  # - type: url_list
+  #   name: my-urls
+  #   path: data/urls.txt            # one video URL per line
+  #   rights: own
+  # - type: youtube_channel
+  #   name: my-long-form-channel
+  #   url: https://www.youtube.com/@yourchannel/videos
+  #   rights: own
+  #   min_duration_s: 600
+  #   published_after: 2026-01-01
+  #   max_new_per_run: 2
+
+scout:
+  max_new_jobs_per_run: 3
+  settle_seconds: 5                  # a file must keep the same size this long before it is picked up
+
+ingest:
+  whisper_model: auto                # auto | tiny | base | small | medium | large-v3
+  device: auto                       # auto | cpu | cuda
+  max_source_minutes: 180
+  min_free_gb: 2
+
+clip:
+  min_seconds: 15
+  max_seconds: 60
+
+clip_selector:
+  mode: llm                          # llm | local
+  chunk_minutes: 25
+  snap_window_s: 2.0
+  min_score: 0.7
+  max_clips_per_source: 3
+
+llm:
+  model: claude-sonnet-5-5
+  max_tokens: 4000
+
+editor:
+  reframe_mode: auto                 # auto | center
+  scene_threshold: 0.3
+  max_pause_s: 0.6
+  trim_silences: true
+  target_lufs: -14
+  true_peak_db: -1.5
+  hook_text: true
+  hook_seconds: 2.5
+  music: false
+  music_volume: 0.12                 # music level before ducking (0-1)
+  crf: 20
+  preset: medium
+  fps: 30
+  captions:
+    font: "Montserrat ExtraBold"
+    size: 72
+    color: "&H00FFFFFF"
+    highlight_color: "&H0000E5FF"
+    outline: 4
+    words_per_line: 3
+    position_pct: 70
+
+metadata:
+  extra_hashtags: []
+
+review:
+  auto_approve: false
+  notify: none                       # none | discord
+  open_player: true                  # open each clip in the system video player during `shorts review`
+
+poster:
+  privacy: private                   # private | unlisted | public
+  dry_run: true
+  category_id: "22"                  # People & Blogs
+  made_for_kids: false
+  contains_synthetic_media: false
+  set_thumbnail: false
+  daily_upload_limit: 10
+  schedule:
+    timezone: "America/New_York"     # ASSUMED, change me
+    slots: []                        # e.g. ["09:00", "17:00"]
+  quota:
+    upload_bucket_per_day: 100
+    default_units_per_day: 10000
+    cost_videos_insert: 1
+    cost_thumbnail_set: 50
