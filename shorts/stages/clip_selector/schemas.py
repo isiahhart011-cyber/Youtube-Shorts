@@ -44,3 +44,18 @@ class ScoredClip(BaseModel):
     final_score: float = Field(ge=0, le=1)
     reason: str
     hook_line: str = ""
+    #: 0-10 per engagement signal (hook, curiosity, emotion, payoff, shareability); optional for older replies
+    signals: dict[str, float] = {}
+
+    @field_validator("signals", mode="before")
+    @classmethod
+    def _signals(cls, v):
+        if not isinstance(v, dict):
+            return {}
+        out = {}
+        for k, val in v.items():
+            try:
+                out[str(k)] = max(0.0, min(10.0, float(val)))
+            except (TypeError, ValueError):
+                continue
+        return out

@@ -249,6 +249,30 @@ def quota() -> None:
     console.print(table)
 
 
+@app.command()
+def dashboard(host: str = typer.Option("127.0.0.1", "--host", help="Address to listen on"),
+              port: int = typer.Option(8000, "--port", help="Port to listen on"),
+              open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the dashboard in your browser")) -> None:
+    """Start Eddie the Editor, the web dashboard: paste a link, watch the agents, review and post."""
+    import threading
+    import webbrowser
+    import uvicorn
+    from shorts.dashboard.server import create_app
+    try:
+        s = settings()
+    except ShortsError as exc:
+        fail(exc)
+    for sub in ("inbox", "jobs"):
+        (s.data_dir / sub).mkdir(parents=True, exist_ok=True)
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}"
+    console.print(f"[bold]Eddie the Editor[/] is on [cyan]{url}[/]  (Ctrl+C to stop)")
+    if host not in ("127.0.0.1", "localhost"):
+        console.print("[yellow]The dashboard has no login. Only listen beyond this computer on a network you trust.[/]")
+    if open_browser:
+        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    uvicorn.run(create_app(s), host=host, port=port, log_level="warning")
+
+
 @auth_app.command("youtube")
 def auth_youtube() -> None:
     """Sign in to YouTube in your browser and save secrets/token.json."""

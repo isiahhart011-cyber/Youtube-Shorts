@@ -76,3 +76,21 @@ def test_selector_falls_back_without_api_key(ctx, conn, settings):
     clips = db.list_clips(conn, job.id)
     assert clips and all(c.selected_by == "fallback" for c in clips)
     assert all(15 <= c.duration <= 60 for c in clips)
+
+
+def test_engagement_signals_and_performance_notes(conn):
+    from shorts.core import db
+    from shorts.stages.clip_selector.schemas import ScoredClip
+    from shorts.stages.clip_selector.score import performance_notes
+    s = ScoredClip.model_validate({"index": 0, "final_score": 0.8, "reason": "r", "signals": {"hook": 12, "payoff": "7", "bad": "x"}})
+    assert s.signals == {"hook": 10.0, "payoff": 7.0}
+    assert ScoredClip.model_validate({"index": 0, "final_score": 0.8, "reason": "r"}).signals == {}
+    assert performance_notes(conn) == ""
+    job = db.add_source_and_job(conn, "k", "inbox", "local", "/x.mp4", "own")
+    for i, pct in enumerate([80.0, 20.0]):
+        clip = db.add_clip(conn, job, 0, 30, 0.9, "r", f"hook {i}", "llm")
+        db.update_clip(conn, clip, title=f"title {i}")
+        db.add_upload(conn, clip, f"vid{i}", None, "private", None, "uploaded")
+        conn.execute("INSERT INTO analytics(video_id, snapshot_date, views, avg_view_pct) VALUES (?,?,?,?)", (f"vid{i}", "2026-12-16", 1000, pct))
+    notes = performance_notes(conn)
+    assert notes.index("title 0") < notes.index("Weakest") < notes.index("title 1")

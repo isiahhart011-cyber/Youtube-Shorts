@@ -40,8 +40,12 @@ def make_stage(name: str) -> Stage:
     raise ValueError(f"unknown stage {name!r}; choose from {', '.join(ALL_STAGES)}")
 
 
-def run_job(job: Job, ctx: StageContext, until: str | None = None, stages: list[str] | None = None) -> bool:
-    """Run one job through the stages. Stops at the first failure. Returns True when every stage ran."""
+def run_job(job: Job, ctx: StageContext, until: str | None = None, stages: list[str] | None = None,
+            on_stage=None) -> bool:
+    """Run one job through the stages. Stops at the first failure. Returns True when every stage ran.
+
+    `on_stage(name)` is called before each stage starts (the dashboard uses it to show the active agent).
+    """
     order = stages or STAGE_ORDER
     if until:
         if until not in order:
@@ -50,6 +54,8 @@ def run_job(job: Job, ctx: StageContext, until: str | None = None, stages: list[
     db.set_job_status(ctx.conn, job.id, "running")
     with job_log(ctx.settings.job_dir(job.id)):
         for name in order:
+            if on_stage is not None:
+                on_stage(name)
             try:
                 execute(make_stage(name), job, ctx)
             except StageError as exc:

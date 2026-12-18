@@ -73,7 +73,7 @@ class ClipSelectorStage(Stage):
             located = locate_topics(llm, topics, srt, chunk, s, job.id)
             located_all.extend(located)
         write_json_atomic(folder / "candidates_located.json", [l.model_dump() for l in located_all])
-        scored = score_candidates(llm, located_all, segments, s, job.id)
+        scored = score_candidates(llm, located_all, segments, s, job.id, conn=ctx.conn)
         write_json_atomic(folder / "candidates_scored.json", [asdict(c) for c in scored])
         cs = s.clip_selector
         return refine(scored, segments, min_s=s.clip.min_seconds, max_s=s.clip.max_seconds, snap_window=cs.snap_window_s,
