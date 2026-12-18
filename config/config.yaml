@@ -96,3 +96,11 @@ poster:
     default_units_per_day: 10000
     cost_videos_insert: 1
     cost_thumbnail_set: 50
+
+analyst:                             # Agent 8: learns from your Shorts' views and retention
+  enabled: true                      # pull stats once a day during `shorts run` (or any time with `shorts analyze`)
+  min_age_days: 2                    # YouTube Analytics numbers lag about 2 days
+  max_age_days: 28                   # stop updating a Short after this
+  learn_every: 20                    # rewrite learned_notes.md after this many newly measured Shorts
+  keep_versions: 5
+  max_keyword_bonus: 0.1             # topic keywords that did well/badly nudge clip scores by at most this

@@ -124,6 +124,26 @@ def clip_dict(conn, clip, settings: Settings | None = None) -> dict:
     }
 
 
+def analytics_view(settings: Settings) -> dict:
+    """Rows for the dashboard's "What's working" panel."""
+    from shorts.stages.analyst import live_uploads, report
+    c = db.connect(settings.db_path)
+    try:
+        rows = report(c)
+        keep = ("clip_id", "video_id", "url", "title", "duration_s", "views", "vs_median", "avg_view_pct",
+                "avg_view_duration_s", "likes", "comments", "subs_gained", "performance", "clip_score", "snapshot_date")
+        notes_path = settings.prompts_dir / "learned_notes.md"
+        cfg = settings.analyst
+        learned_at = int(db.get_meta(c, "learned_at_count", "0") or 0)
+        return {"rows": [{k: r.get(k) for k in keep} for r in rows],
+                "notes": notes_path.read_text(encoding="utf-8") if notes_path.exists() else "",
+                "last_pull": db.get_meta(c, "last_pull"), "learned_on": db.get_meta(c, "learned_on"),
+                "posted": len(live_uploads(c)), "next_lesson_in": max(0, learned_at + cfg.learn_every - len(rows)),
+                "enabled": cfg.enabled, "signed_in": (settings.secrets_dir / "token.json").exists()}
+    finally:
+        c.close()
+
+
 def create_app(settings: Settings, start_worker: bool = True) -> FastAPI:
     """The dashboard app. `start_worker=False` lets tests drive the runner themselves."""
     db.connect(settings.db_path).close()  # create and migrate once, before the worker and requests race to
@@ -185,6 +205,25 @@ def create_app(settings: Settings, start_worker: bool = True) -> FastAPI:
                               "units_used": used["default"], "units_limit": q.default_units_per_day}}
         finally:
             c.close()
+
+    @app.get("/api/analytics")
+    def analytics() -> dict:
+        """The Analyst's view: every posted Short with views, retention and score, plus what Eddie has learned."""
+        return analytics_view(settings)
+
+    @app.post("/api/analytics/pull")
+    def analytics_pull() -> dict:
+        """Pull today's numbers from YouTube now (and learn if it's time)."""
+        from shorts.core.errors import ShortsError
+        from shorts.stages.analyst import run_analyst
+        c = conn()
+        try:
+            summary = run_analyst(settings, c)
+        except ShortsError as exc:
+            raise HTTPException(409, f"{exc.message} {exc.hint}".strip()) from exc
+        finally:
+            c.close()
+        return {**analytics_view(settings), "summary": summary}
 
     @app.get("/api/activity")
     def activity(after: int = 0) -> list[dict]:

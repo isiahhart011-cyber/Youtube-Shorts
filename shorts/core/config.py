@@ -145,6 +145,15 @@ class PosterConfig(_Strict):
     quota: QuotaConfig = QuotaConfig()
 
 
+class AnalystConfig(_Strict):
+    enabled: bool = True
+    min_age_days: int = Field(2, ge=0)        # YouTube Analytics numbers lag about 2 days
+    max_age_days: int = Field(28, ge=1)       # stop updating a Short after this
+    learn_every: int = Field(20, ge=1)        # rewrite learned_notes.md after this many newly measured Shorts
+    keep_versions: int = Field(5, ge=1)       # old learned_notes.md versions kept in learned_notes_history/
+    max_keyword_bonus: float = Field(0.1, ge=0, le=0.5)  # cap on the score nudge per clip, up or down
+
+
 class Settings(_Strict):
     """Everything in config.yaml, plus paths and secrets resolved at load time."""
 
@@ -159,6 +168,7 @@ class Settings(_Strict):
     metadata: MetadataConfig = MetadataConfig()
     review: ReviewConfig = ReviewConfig()
     poster: PosterConfig = PosterConfig()
+    analyst: AnalystConfig = AnalystConfig()
 
     # Filled in by load_config, not read from YAML.
     root: Path = Path(".")

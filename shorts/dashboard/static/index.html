@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eddie the Editor</title>
-<meta name="claude:search" content="Eddie the Editor is a control room for a YouTube Shorts agent pipeline. Paste a video link and watch six agents download, pick clips, edit them to 9:16 with captions, write titles and hashtags, check quality and post. Dark neon mission-control dashboard with agent cards, pipeline lanes, a live activity terminal and a gallery of ready-to-post vertical clips with a large player that shows the burned-in captions beside a synced caption list and the post caption. It can also replay a real run: the activity feed and pipeline play back from the run log and the real rendered clips play in the gallery.">
+<meta name="claude:search" content="Eddie the Editor is a control room for a YouTube Shorts agent pipeline. Paste a video link and watch six agents download, pick clips, edit them to 9:16 with captions, write titles and hashtags, check quality and post. Dark neon mission-control dashboard with agent cards, pipeline lanes, a live activity terminal and a gallery of ready-to-post vertical clips with a large player that shows the burned-in captions beside a synced caption list and the post caption. A "What's working" panel shows the Analyst's numbers for posted Shorts (views, watch percentage, likes, new subscribers, a 0-1 score) and the lessons it feeds back to the Clip Selector. It can also replay a real run: the activity feed and pipeline play back from the run log and the real rendered clips play in the gallery.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#070b16;--bg2:#0b1224;--panel:#0f172b;--panel2:#131d36;--line:#1f2b48;--line2:#2a3a60;--ink:#e8edf7;--mute:#93a0bd;--dim:#5f6d8d;
---eddie:#ff7a1a;--c1:#22d3ee;--c2:#fb923c;--c3:#60a5fa;--c4:#4ade80;--c5:#f472b6;--c6:#facc15;--bad:#f87171;--r:14px}
+--eddie:#ff7a1a;--c1:#22d3ee;--c2:#fb923c;--c3:#60a5fa;--c4:#4ade80;--c5:#f472b6;--c6:#facc15;--c7:#a78bfa;--bad:#f87171;--r:14px}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -194,6 +194,26 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-w
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;max-width:90vw}
 .toast.on{opacity:1}
 .sample{font-size:12px;color:var(--c6)}
+#results{border-color:color-mix(in srgb,var(--c7) 35%,var(--line));background:radial-gradient(500px 200px at 100% 0%,rgba(167,139,250,.12),transparent 70%),linear-gradient(180deg,var(--panel2),var(--panel))}
+#results h2 .hex{width:30px;height:30px}
+#results h2 .sp{flex:1}
+.anote{color:var(--mute);font-size:14px;margin:-4px 0 14px;max-width:80ch}
+.res{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+.tbl{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#060a14}
+.tbl table{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font:600 12px Inter,sans-serif;color:var(--dim);text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{text-align:left;white-space:normal;min-width:180px}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td small{display:block;color:var(--dim);font-size:12px}
+.tbl .empty{color:var(--dim);text-align:left;padding:18px;white-space:normal}
+.perf{display:inline-grid;grid-template-columns:70px 34px;gap:8px;align-items:center}
+.perf .bar{height:8px;border-radius:9px;background:var(--line)}
+.perf .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--c7),var(--c4))}
+.up{color:var(--c4)}.down{color:var(--bad)}
+#resNotes pre{margin:0;white-space:pre-wrap;font:14px/1.55 Inter,sans-serif}
+#resNotes .muted{color:var(--dim)}
+@media (max-width:1000px){.res{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1250px){.agents{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:980px){.hero,.mid{grid-template-columns:minmax(0,1fr)}.run{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.app{grid-template-columns:minmax(0,1fr)}.rail{display:none}.agents{grid-template-columns:repeat(2,minmax(0,1fr))}.lane{grid-template-columns:minmax(0,1fr)}.legend{margin-left:12px}.clip{grid-template-columns:110px minmax(0,1fr)}.eddie svg.mascot{width:80px;height:80px}}
@@ -207,6 +227,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-w
     <a href="#studio" class="on" title="Studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></a>
     <a href="#pipeline" title="Pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.5 6h3a4 4 0 0 1 4 4M8.5 18h3a4 4 0 0 0 4-4"/></svg></a>
     <a href="#clips" title="Ready to post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="m11 9 3 2-3 2z" fill="currentColor"/></svg></a>
+    <a href="#results" title="What's working"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></a>
     <a href="#activity" title="Activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 8 4 4-4 4M12 17h7"/></svg></a>
     <span class="grow"></span>
     <a href="#run" title="How to run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></a>
@@ -276,6 +297,15 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-w
     <section class="panel" id="clips">
       <h2>Ready to post <small id="clipsInfo"></small></h2>
       <div class="clips" id="clipGrid"></div>
+    </section>
+
+    <section class="panel" id="results" aria-label="What's working">
+      <h2><span class="hex" style="--c:var(--c7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>What's working <small id="resInfo"></small><span class="sp"></span><button class="btn" id="pullBtn" type="button">Pull stats now</button></h2>
+      <p class="anote">The <b style="color:var(--c7)">Analyst</b> checks every posted Short 2 to 28 days after it goes live: views, how much of it people watch, likes and new subscribers. It scores each one and tells the Clip Selector what to look for next time.</p>
+      <div class="res">
+        <div class="tbl" id="resTable"></div>
+        <div class="box" id="resNotes"></div>
+      </div>
     </section>
 
     <section class="panel" id="run">
@@ -386,6 +416,8 @@ const live={
   edit:(id,b)=>call('PATCH',`/api/clips/${id}`,b),
   post:id=>call('POST',`/api/clips/${id}/post`),
   captions:id=>call('GET',`/api/clips/${id}/captions`),
+  analytics:()=>call('GET','/api/analytics'),
+  pullStats:()=>call('POST','/api/analytics/pull'),
 };
 
 /* ---------------- demo engine (runs in the browser, sample data) ---------------- */
@@ -460,6 +492,13 @@ function makeDemo(){
     edit:async(id,b)=>{const[,c]=find(id);if(b.title!=null)c.title=b.title;if(b.description!=null)c.description=b.description;return c},
     captions:async id=>{const c=find(id)[1];if(!c._s||!c.title)return{lines:[],text:''};const w=words(c._s.words),lines=[];for(let i=0;i<w.length;i+=3)lines.push({start:+(i*.38).toFixed(2),end:+(Math.min(i+3,w.length)*.38).toFixed(2),text:w.slice(i,i+3).join(' ')});return{lines,text:w.join(' '),demo:true}},
     post:async id=>{const[j,c]=find(id);if(c.status!=='approved')throw new Error('Approve the clip before posting it.');enqueue({job:j.id,stage:'poster'});return{queued:true}},
+    analytics:async()=>({sample:true,posted:4,last_pull:now().slice(0,10),next_lesson_in:16,learned_on:null,rows:[
+      {title:'Why willpower is the wrong fix for focus',duration_s:37,views:4120,vs_median:2.6,avg_view_pct:91,likes:318,subs_gained:12,performance:0.91},
+      {title:'The 2-minute rule, done properly',duration_s:44,views:1580,vs_median:1.0,avg_view_pct:64,likes:97,subs_gained:3,performance:0.57},
+      {title:'30 days with no apps: what I missed first',duration_s:29,views:1590,vs_median:1.0,avg_view_pct:58,likes:88,subs_gained:2,performance:0.54},
+      {title:'Five habits of productive people',duration_s:58,views:410,vs_median:0.26,avg_view_pct:31,likes:9,subs_gained:0,performance:0.16}],
+      notes:'Lessons from 4 of this channel\'s Shorts (sample):\n- Favour clips that open on a claim people disagree with: the top Short (91% watched) starts "Most advice about focus is backwards".\n- Favour 25 to 40 seconds; the 58s list clip lost two thirds of viewers.\n- Avoid list openers ("Five habits of..."): lowest views and 31% watched.'}),
+    pullStats:async()=>{throw new Error('Demo mode: on your computer, this pulls real views from YouTube.')},
   };
 }
 
@@ -508,6 +547,8 @@ function makeReplay(B){
     captions:async id=>B.captions[String(id)]||{lines:[],text:''},
     srt:id=>`replay/clip-${id}.srt`,
     post:async()=>{throw new Error('Posting is off in the replay. Download the clip and post it, or run Eddie on your computer.')},
+    analytics:async()=>B.analytics||{rows:[],notes:'',posted:0},
+    pullStats:async()=>{throw new Error('This page replays a past run. Run Eddie on your computer to pull live stats.')},
   };
 }
 
@@ -634,6 +675,23 @@ async function tick(){
     render();
   }catch(e){console.warn(e)}
 }
+/* ---------- Analyst: what's working ---------- */
+const num=n=>n==null?'-':Number(n).toLocaleString();
+function renderResults(d){
+  const rows=d.rows||[];
+  $('#resInfo').textContent=d.sample?'sample numbers':rows.length?`${rows.length} Shorts measured${d.last_pull?` · updated ${d.last_pull}`:''}`:'';
+  $('#resTable').innerHTML=rows.length?`<table><thead><tr><th>Short</th><th>Views</th><th>vs typical</th><th>Watched</th><th>Likes</th><th>New subs</th><th>Score</th></tr></thead><tbody>${rows.map(r=>{
+    const vm=r.vs_median==null?'-':`<span class="${r.vs_median>=1.2?'up':r.vs_median<=0.8?'down':''}">${r.vs_median.toFixed(1)}x</span>`;
+    const link=/^https:\/\//.test(r.url||'')?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title||'Untitled')}</a>`:esc(r.title||'Untitled');
+    return `<tr><td>${link}<small>${Math.round(r.duration_s||0)}s${r.snapshot_date?` · as of ${esc(r.snapshot_date)}`:''}</small></td><td>${num(r.views)}</td><td>${vm}</td><td>${r.avg_view_pct==null?'-':Math.round(r.avg_view_pct)+'%'}</td><td>${num(r.likes)}</td><td>${num(r.subs_gained)}</td><td><span class="perf"><span class="bar"><i style="width:${Math.round((r.performance||0)*100)}%"></i></span><b>${(r.performance||0).toFixed(2)}</b></span></td></tr>`}).join('')}</tbody></table>`
+    :`<div class="empty">${d.posted?`${d.posted} Short${d.posted>1?'s are':' is'} posted. Numbers show up here once one has been live for 2 days.`:'Nothing posted yet. Once a Short has been live for 2 days, its views and watch time show up here.'}</div>`;
+  $('#resNotes').innerHTML=`<h3>What Eddie has learned</h3>`+(d.notes?`<pre>${esc(d.notes)}</pre>`:`<div class="muted">${rows.length>=2?`Eddie writes lessons after ${d.next_lesson_in||0} more measured Shorts.`:'No lessons yet. After 20 measured Shorts, the Analyst compares the best and worst and writes down what to look for.'} Until then the Clip Selector still sees the numbers above.</div>`);
+}
+async function refreshResults(){try{renderResults(await api.analytics())}catch(e){console.warn(e)}}
+$('#pullBtn').addEventListener('click',async()=>{const b=$('#pullBtn');b.disabled=true;b.textContent='Pulling…';
+  try{const d=await api.pullStats();renderResults(d);const s=d.summary||{};toast(`Measured ${s.measured||0} Shorts${s.learned?'; new lessons saved':''}.`)}catch(e){toast(e.message||String(e))}
+  finally{b.disabled=false;b.textContent='Pull stats now'}});
+
 async function act(fn,ok){try{await fn();if(ok)toast(ok);await tick()}catch(e){toast(e.message||String(e))}}
 
 $('#launch').addEventListener('submit',e=>{e.preventDefault();
@@ -707,6 +765,7 @@ document.querySelectorAll('.rail a').forEach(a=>a.addEventListener('click',()=>{
   $('#mode').textContent=h.mode==='live'?'Live':h.mode==='replay'?'Replay':'Demo';$('#modeDot').className='dot '+(h.mode==='live'?'live':'demo');
   $('#poster').textContent=h.poster;$('#channel').textContent=h.channel;
   await tick();setInterval(tick,1500);
+  await refreshResults();setInterval(refreshResults,60000);
 })();
 }
 </script>

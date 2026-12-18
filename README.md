@@ -5,7 +5,7 @@ Turns long-form videos into finished 1080x1920 YouTube Shorts and uploads them, 
 ## 1. What it does
 
 ```
-Scout → Ingest → Clip Selector → Editor → Metadata Writer → Reviewer → Poster → (Analyst, later)
+Scout → Ingest → Clip Selector → Editor → Metadata Writer → Reviewer → Poster → Analyst ↺ Clip Selector
 ```
 
 | Agent | Job | Uses Claude? |
@@ -17,7 +17,7 @@ Scout → Ingest → Clip Selector → Editor → Metadata Writer → Reviewer �
 | Metadata Writer | Title, description, hashtags (always `#Shorts`), thumbnail frame | Yes |
 | Reviewer | Automatic checks (size, length, loudness, black/frozen frames, captions, cut-off sentences, duplicates), an LLM check, then the approval gate | Yes (check only) |
 | Poster | Uploads approved clips as private or scheduled, tracks quota | No |
-| Analyst | Later phase: views and retention feed back into scoring | Not built yet |
+| Analyst | Pulls views, watch % and likes per Short, scores each one, and feeds what works back into the Clip Selector | Yes (lessons every 20 Shorts) |
 
 Every stage is resumable: finished work is skipped, a failed stage can be retried alone, and `--force` redoes it. Job state lives in `data/shorts.db` (SQLite). Each job has a folder `data/jobs/<id>/` with its transcript, clips, renders and a `job.log`.
 
@@ -88,7 +88,7 @@ Answers are cached, so each question is asked once. Ask Claude Code: "run Eddie 
 Click-by-click guide: [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md). Short version:
 
 1. Go to https://console.cloud.google.com/ and create a project.
-2. **APIs & Services → Library**: enable **YouTube Data API v3** (and later **YouTube Analytics API** for the Analyst).
+2. **APIs & Services → Library**: enable **YouTube Data API v3** and **YouTube Analytics API** (the Analyst reads your views with it).
 3. **APIs & Services → OAuth consent screen**: choose **External**, fill in the app name and your email, and add yourself under **Test users**.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Desktop app**. Download the JSON and save it as `secrets/client_secret.json`.
 5. Run `uv run shorts auth youtube`. A browser opens; sign in with the account that owns your channel. The token is saved to `secrets/token.json` (git-ignored).
@@ -130,8 +130,19 @@ Useful commands:
 | `shorts review` | Human approval gate |
 | `shorts quota` | Today's YouTube API use |
 | `shorts dashboard` | Start Eddie the Editor, the web dashboard |
-| `shorts auth youtube` | Sign in to YouTube |
+| `shorts analyze [--learn]` | Analyst: pull views and retention now; `--learn` rewrites the lessons now |
+| `shorts report` | Your recent Shorts with views, watch %, score and the lessons learned |
+| `shorts auth youtube` | Sign in to YouTube (uploads + reading analytics) |
 | `-v` (before the command) | Debug output, including every FFmpeg command |
+
+## 6a. The Analyst: learning from your views
+
+Once a Short has been live for 2 days, the Analyst pulls its numbers from the YouTube Analytics API every day until it is 28 days old: views, average view duration and percentage, likes, comments and subscribers gained (`analytics` table, one snapshot a day).
+
+- **Score:** each Short gets a 0-1 performance score: half reach (views against your channel's median Short, on a log scale, so the median is 0.5 and 4x the median is 1.0) and half retention (average % watched, capped at 100).
+- **Feedback:** the Clip Selector's scoring prompt sees your best and weakest Shorts with their numbers. After every 20 newly measured Shorts, Claude compares the best and worst and writes `config/prompts/<style>/learned_notes.md` (the last 5 versions are kept) plus `keyword_bonus.json`, topic words that nudge a clip's score up or down by at most 0.1. Both are git-ignored because they are about your channel.
+- **When it runs:** at the end of every `shorts run` (once a day, only if you're signed in and something was really uploaded), with `shorts analyze`, or with **Pull stats now** in the dashboard. On Windows you can schedule `uv run shorts analyze` daily with Task Scheduler.
+- **Quota:** the Analytics API has its own quota, separate from uploads; one daily pull is one request per 200 Shorts.
 
 ## 6b. Eddie the Editor (dashboard)
 
@@ -145,6 +156,7 @@ uv run shorts dashboard              # http://127.0.0.1:8000 ; --port 8080, --no
 2. Watch the six agent cards light up as Ingest, Clip Selector, Editor, Metadata Writer, Reviewer and Poster work. The pipeline lanes and the live activity terminal show every step; a failed stage shows its error, a hint and a **Retry** button. **Redo** on an agent card runs that agent again for the selected video.
 3. In **Ready to post**, click a Short to open the big player: the video with its burned-in captions, the caption lines in sync (click to jump, Copy, download .srt) and the post caption (title, description, hashtags) ready to copy. Then **Approve**, **Reject** or **Edit** the title and description (alternative titles are one click).
 4. **Post to YouTube** uploads approved clips through the Poster (dry run until you set `poster.dry_run: false`).
+5. **What's working** shows the Analyst's numbers for every posted Short (views, how they compare with your typical Short, % watched, likes, new subscribers, a 0-1 score) and the lessons it has learned. **Pull stats now** fetches today's numbers.
 
 The dashboard uses the same database and stages as the CLI, so `shorts jobs` and `shorts review` see the same work. It listens only on your computer by default and has no login. Opened without the server (for example as a hosted page), it runs a demo with sample data. Plan and build prompt: [docs/DASHBOARD_BUILD_PROMPT.md](docs/DASHBOARD_BUILD_PROMPT.md).
 
@@ -187,6 +199,11 @@ The dashboard uses the same database and stages as the CLI, so `shorts jobs` and
 | `poster.daily_upload_limit` | Your own daily cap |
 | `poster.schedule.timezone / slots` | Publish times like `["09:00", "17:00"]`; uploads go private with `publishAt` |
 | `poster.quota.*` | Google's limits and costs, editable if Google changes them |
+| `analyst.enabled` | Pull stats once a day at the end of `shorts run` |
+| `analyst.min_age_days / max_age_days` | Measure Shorts from 2 to 28 days after they go live |
+| `analyst.learn_every` | Rewrite the lessons after this many newly measured Shorts (default 20) |
+| `analyst.keep_versions` | Old lesson files kept in `config/prompts/<style>/learned_notes_history/` |
+| `analyst.max_keyword_bonus` | Most a topic keyword can raise or lower a clip's score (default 0.1) |
 
 ## 8. Troubleshooting
 
@@ -195,6 +212,7 @@ The dashboard uses the same database and stages as the CLI, so `shorts jobs` and
 - **Whisper is slow:** use `ingest.whisper_model: base` or `tiny` for drafts, or a CUDA GPU. Or put an `.srt` file next to the video with the same name and it's used instead.
 - **Face model download fails:** download `face_detection_yunet_2023mar.onnx` from https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet into `assets/models/`. Or set `editor.reframe_mode: center`.
 - **OAuth errors / "sign-in expired":** rerun `uv run shorts auth youtube`; check you're a test user on the consent screen.
+- **Analyst says "doesn't allow this yet" or 403:** enable **YouTube Analytics API** in Google Cloud, then rerun `uv run shorts auth youtube` and allow every permission.
 - **Quota exceeded:** wait for midnight Pacific; `shorts quota` shows use.
 - **Upload stuck processing:** YouTube can take minutes to process; check YouTube Studio. The video id and URL are in `shorts jobs` and the `uploads` table.
 - **A stage failed:** `shorts jobs` shows the error and a hint; `data/jobs/<id>/job.log` has the details. Fix it and rerun `shorts run --job <id>`.

@@ -91,7 +91,13 @@ def doctor() -> None:
         line(bool(s.anthropic_api_key), "ANTHROPIC_API_KEY",
              "set" if s.anthropic_api_key else "not set in .env (needed unless clip_selector.mode is local or llm.provider is claude_code)")
     line((s.secrets_dir / "client_secret.json").exists(), "YouTube OAuth client", "secrets/client_secret.json (README step 4)")
-    line((s.secrets_dir / "token.json").exists(), "YouTube sign-in", "secrets/token.json (run `shorts auth youtube`)")
+    token = s.secrets_dir / "token.json"
+    line(token.exists(), "YouTube sign-in", "secrets/token.json (run `shorts auth youtube`)")
+    if token.exists():
+        from shorts.stages.poster import ANALYTICS_SCOPE
+        has = ANALYTICS_SCOPE in token.read_text(encoding="utf-8")
+        line(has, "YouTube Analytics access", "allowed (the Analyst can read views)" if has
+             else "not allowed yet: run `shorts auth youtube` again so the Analyst can read views")
     fonts = list((s.root / "assets" / "fonts").glob("*.[ot]tf"))
     line(bool(fonts), "Caption font", fonts[0].name if fonts else f"no font in assets/fonts; system fallback replaces {s.editor.captions.font}")
     console.print("     Poster mode: " + ("dry run (nothing is uploaded)" if s.poster.dry_run else f"live, privacy {s.poster.privacy}"))
@@ -121,7 +127,7 @@ def run(job: Optional[int] = typer.Option(None, "--job", help="Run only this job
 
 
 @app.command()
-def stage(name: str = typer.Argument(..., help="scout, ingest, clip_selector, editor, metadata, reviewer, poster"),
+def stage(name: str = typer.Argument(..., help="scout, ingest, clip_selector, editor, metadata, reviewer, poster, analyst"),
           job: Optional[int] = typer.Option(None, "--job"),
           force: bool = typer.Option(False, "--force")) -> None:
     """Run one stage on its own."""
@@ -250,6 +256,46 @@ def quota() -> None:
     table.add_row("uploads (videos.insert calls)", str(used["upload_calls"]), f"{s.poster.daily_upload_limit} (your limit) / {q.upload_bucket_per_day} (Google)")
     table.add_row("default units", str(used["default"]), str(q.default_units_per_day))
     console.print(table)
+
+
+@app.command()
+def analyze(learn: bool = typer.Option(False, "--learn", help="Rewrite the learned notes now, even before 20 new Shorts")) -> None:
+    """Analyst: pull views and retention for your Shorts and learn what works (run daily)."""
+    from shorts.stages.analyst import run_analyst
+    try:
+        s = settings()
+        summary = run_analyst(s, db.connect(s.db_path), learn_now=learn)
+    except ShortsError as exc:
+        fail(exc)
+    console.print(f"Measured {summary['measured']} Short(s) today; {summary['tracked']} tracked in total."
+                  + (" [green]Learned notes updated.[/]" if summary["learned"] else ""))
+    console.print("See the numbers with `shorts report`.")
+
+
+@app.command()
+def report(limit: int = typer.Option(20, "--limit", help="How many Shorts to show")) -> None:
+    """Table of your recent Shorts with views, retention and performance score."""
+    from shorts.stages.analyst import report as analyst_report
+    s = settings()
+    conn = db.connect(s.db_path)
+    rows = analyst_report(conn)
+    if not rows:
+        console.print("No numbers yet. Once a Short has been up for 2 days, run `shorts analyze`.")
+        return
+    rows = sorted(rows, key=lambda r: r["snapshot_date"] + (r["uploaded_at"] or ""), reverse=True)[:limit]
+    table = Table(title="Your Shorts (latest numbers)")
+    for col in ("clip", "title", "length", "views", "vs median", "avg watched", "likes", "comments", "subs", "performance", "as of"):
+        table.add_column(col)
+    for r in rows:
+        table.add_row(str(r["clip_id"]), (r["title"] or "")[:48], f"{r['duration_s']:.0f}s", str(r["views"] or 0),
+                      f"{r['vs_median']:.1f}x" if r["vs_median"] is not None else "-",
+                      f"{r['avg_view_pct']:.0f}%" if r["avg_view_pct"] is not None else "-",
+                      str(r["likes"] or 0), str(r["comments"] or 0), str(r["subs_gained"] or 0),
+                      f"{r['performance']:.2f}", r["snapshot_date"])
+    console.print(table)
+    notes = s.prompts_dir / "learned_notes.md"
+    if notes.exists():
+        console.print(f"\n[bold]What Eddie has learned[/] ({notes}):\n{notes.read_text(encoding='utf-8')}")
 
 
 @app.command()

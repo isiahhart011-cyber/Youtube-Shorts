@@ -17,7 +17,10 @@ from shorts.core.models import Clip, Job
 from shorts.core.stage import Stage, StageContext
 
 log = get_logger("poster")
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly"
+#: everything `shorts auth youtube` asks for: uploading (Poster) and reading your channel's analytics (Analyst)
+SCOPES = [UPLOAD_SCOPE, ANALYTICS_SCOPE]
 PACIFIC = ZoneInfo("America/Los_Angeles")
 CHUNK = 8 * 1024 * 1024
 RETRY_STATUS = {500, 502, 503, 504}
@@ -97,17 +100,28 @@ def build_body(clip: Clip, settings: Settings, publish_at: str | None) -> dict[s
 
 # --- auth ------------------------------------------------------------------------
 
-def authorize(settings: Settings, interactive: bool = False):
-    """Google credentials from secrets/token.json, refreshing them; runs the browser flow when interactive."""
+def authorize(settings: Settings, interactive: bool = False, required: list[str] | None = None, stage: str = STAGE):
+    """Google credentials from secrets/token.json, refreshing them; runs the browser flow when interactive.
+
+    `required` lists the scopes the caller needs (default: uploading). A token saved before the Analyst existed
+    only allows uploads; the Analyst then asks you to sign in again.
+    """
     from google.auth.exceptions import RefreshError
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
+    required = required or [UPLOAD_SCOPE]
     secrets = settings.secrets_dir
     token = secrets / "token.json"
     client_secret = secrets / "client_secret.json"
     creds = None
     if token.exists():
-        creds = Credentials.from_authorized_user_file(str(token), SCOPES)
+        # No scopes argument: keep the scopes the token was granted, so refreshing never asks for more.
+        creds = Credentials.from_authorized_user_file(str(token))
+        if creds.scopes is not None and not creds.has_scopes(required):
+            if not interactive:
+                raise StageError(stage, None, "Your YouTube sign-in doesn't allow this yet (it was made before this feature).",
+                                 "Run `uv run shorts auth youtube` again and tick every permission Google shows.")
+            creds = None
     if creds and creds.valid:
         return creds
     if creds and creds.expired and creds.refresh_token:
@@ -117,12 +131,12 @@ def authorize(settings: Settings, interactive: bool = False):
             return creds
         except RefreshError as exc:
             if not interactive:
-                raise StageError(STAGE, None, f"YouTube sign-in expired: {exc}",
+                raise StageError(stage, None, f"YouTube sign-in expired: {exc}",
                                  "Run `uv run shorts auth youtube` again. In Testing mode Google expires tokens after about 7 days.") from exc
     if not interactive:
-        raise StageError(STAGE, None, "Not signed in to YouTube.", "Run `uv run shorts auth youtube` (README step 4).")
+        raise StageError(stage, None, "Not signed in to YouTube.", "Run `uv run shorts auth youtube` (README step 4).")
     if not client_secret.exists():
-        raise StageError(STAGE, None, f"{client_secret} not found.", "Download your OAuth Desktop client JSON into secrets/ (README step 4).")
+        raise StageError(stage, None, f"{client_secret} not found.", "Download your OAuth Desktop client JSON into secrets/ (README step 4).")
     from google_auth_oauthlib.flow import InstalledAppFlow
     flow = InstalledAppFlow.from_client_secrets_file(str(client_secret), SCOPES)
     creds = flow.run_local_server(port=0)

@@ -82,3 +82,23 @@ def test_dashboard_runs_pipeline_review_and_post(client, settings):
 def test_reject_and_missing(client):
     assert client.post("/api/clips/999/approve").status_code == 404
     assert client.get("/media/clips/999/video").status_code == 404
+
+
+def test_analytics_panel(client, settings):
+    from tests.test_analyst import FakeAnalytics, upload
+    empty = client.get("/api/analytics").json()
+    assert empty["rows"] == [] and empty["posted"] == 0 and empty["notes"] == ""
+    # not signed in: the pull explains what to do instead of crashing
+    conn = db.connect(settings.db_path)
+    try:
+        upload(conn, "vidA", "2026-12-01T12:00:00+00:00", title="Dead duck")
+        from datetime import date
+        from shorts.stages.analyst import run_analyst
+        run_analyst(settings, conn, client=FakeAnalytics(), today=date(2026, 12, 18))
+    finally:
+        conn.close()
+    view = client.get("/api/analytics").json()
+    assert view["rows"][0]["title"] == "Dead duck" and view["rows"][0]["views"] == 4000
+    assert view["rows"][0]["url"] == "https://youtube.com/shorts/vidA" and view["last_pull"] == "2026-12-18"
+    r = client.post("/api/analytics/pull")
+    assert r.status_code == 409 and "shorts auth youtube" in r.json()["detail"]
