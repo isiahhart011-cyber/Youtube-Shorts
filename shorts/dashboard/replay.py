@@ -103,7 +103,7 @@ def export_replay(settings: Settings, job_id: int, out: Path, source_title: str 
     feed = clean_feed(feed_from_log(settings.job_dir(job_id) / "job.log", job_id), str(settings.root))
     health.update({"mode": "replay", "poster": "dry run (replay)"})
     bundle = {"health": health, "job": job, "captions": captions, "feed": feed,
-              "quota": state.get("quota", {}), "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+              "quota": state.get("quota", {}), "analytics": client.get("/api/analytics").json(), "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     (media / "replay.json").write_text(json.dumps(bundle, ensure_ascii=False, indent=1), encoding="utf-8")
     index = out / "index.html"
     shutil.copyfile(STATIC / "index.html", index)

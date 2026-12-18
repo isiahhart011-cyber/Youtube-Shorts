@@ -12,3 +12,8 @@ __pycache__/
 assets/models/*.onnx
 assets/fonts/*.ttf
 assets/fonts/*.otf
+
+# The Analyst's lessons are about your channel; they live next to the prompts but stay out of git
+config/prompts/*/learned_notes.md
+config/prompts/*/learned_notes_history/
+config/prompts/*/keyword_bonus.json

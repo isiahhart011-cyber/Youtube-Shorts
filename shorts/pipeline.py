@@ -88,4 +88,7 @@ def run_pipeline(settings: Settings, job_id: int | None = None, until: str | Non
             results[job.id] = run_job(job, ctx, stages=["poster"]) if until is None else True
             continue
         results[job.id] = run_job(job, ctx, until=until)
+    if job_id is None and until is None:
+        from shorts.stages.analyst import maybe_run_daily
+        maybe_run_daily(settings, conn)  # once a day: pull views/retention and learn; never fails the run
     return results

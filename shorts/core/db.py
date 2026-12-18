@@ -102,6 +102,15 @@ MIGRATIONS: list[str] = [
         subs_gained INTEGER
     );
     """,
+    # 2: Analyst (Agent 8): one snapshot per video per day, and a small key/value store for its bookkeeping
+    """
+    DELETE FROM analytics WHERE id NOT IN (SELECT MAX(id) FROM analytics GROUP BY video_id, snapshot_date);
+    CREATE UNIQUE INDEX analytics_video_day ON analytics(video_id, snapshot_date);
+    CREATE TABLE analyst_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+    """,
 ]
 
 
@@ -289,3 +298,42 @@ def record_llm_usage(conn: sqlite3.Connection, job_id: int | None, prompt: str, 
     with conn:
         conn.execute("INSERT INTO llm_usage(job_id, prompt, model, input_tokens, output_tokens, cached, at) VALUES (?,?,?,?,?,?,?)",
                      (job_id, prompt, model, input_tokens, output_tokens, int(cached), now()))
+
+
+# --- analytics (Analyst) ---------------------------------------------------
+
+def save_snapshot(conn: sqlite3.Connection, video_id: str, snapshot_date: str, metrics: dict[str, Any]) -> None:
+    """Store (or replace) one day's numbers for a video."""
+    with conn:
+        conn.execute(
+            """INSERT INTO analytics(video_id, snapshot_date, views, avg_view_duration_s, avg_view_pct, likes, comments, subs_gained)
+               VALUES (?,?,?,?,?,?,?,?)
+               ON CONFLICT(video_id, snapshot_date) DO UPDATE SET views=excluded.views,
+                 avg_view_duration_s=excluded.avg_view_duration_s, avg_view_pct=excluded.avg_view_pct,
+                 likes=excluded.likes, comments=excluded.comments, subs_gained=excluded.subs_gained""",
+            (video_id, snapshot_date, metrics.get("views"), metrics.get("avg_view_duration_s"), metrics.get("avg_view_pct"),
+             metrics.get("likes"), metrics.get("comments"), metrics.get("subs_gained")))
+
+
+def latest_snapshots(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """The newest snapshot of every uploaded Short, joined with its clip (title, hook, reason, score, length)."""
+    return conn.execute(
+        """SELECT a.*, u.clip_id, u.url, u.uploaded_at, u.publish_at, c.job_id, c.title, c.hook_line, c.reason,
+                  c.score AS clip_score, c.start_s, c.end_s, c.end_s - c.start_s AS duration_s
+           FROM analytics a
+           JOIN uploads u ON u.video_id = a.video_id AND u.status = 'uploaded'
+           JOIN clips c ON c.id = u.clip_id
+           WHERE a.id IN (SELECT MAX(id) FROM analytics GROUP BY video_id)
+           GROUP BY a.video_id
+           ORDER BY a.snapshot_date DESC, a.id DESC""").fetchall()
+
+
+def get_meta(conn: sqlite3.Connection, key: str, default: str | None = None) -> str | None:
+    row = conn.execute("SELECT value FROM analyst_meta WHERE key=?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
+    with conn:
+        conn.execute("INSERT INTO analyst_meta(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                     (key, value))

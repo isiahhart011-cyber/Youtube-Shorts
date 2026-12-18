@@ -12,7 +12,7 @@ Everything below happens on **your Windows PC**, in the `Youtube-Shorts` folder,
 ## 2. Turn on the YouTube API
 1. Open **APIs & Services > Library**.
 2. Search **YouTube Data API v3**, open it, click **Enable**.
-3. (Optional, for the future Analyst agent) also enable **YouTube Analytics API**.
+3. Search **YouTube Analytics API**, open it, click **Enable**. The Analyst uses it to read your Shorts' views and watch time.
 
 ## 3. Set up the sign-in screen (Google Auth Platform)
 1. Open **Google Auth Platform** (left menu, or search "Auth Platform"). If it asks, click **Get started**.
@@ -31,14 +31,14 @@ In PowerShell, from the `Youtube-Shorts` folder:
 uv run shorts auth youtube
 ```
 Your browser opens. Pick your channel's account. Google shows "Google hasn't verified this app": click **Continue**
-(it's your own app). Allow **Manage your YouTube videos (upload)**. You'll see "The authentication flow has completed".
+(it's your own app). Allow both permissions: **Manage your YouTube videos (upload)** and **View YouTube Analytics reports for your YouTube content**. You'll see "The authentication flow has completed".
 Eddie saves `secrets/token.json`.
 
 Check it worked:
 ```
 uv run shorts doctor
 ```
-"YouTube OAuth client" and "YouTube sign-in" should both be green.
+"YouTube OAuth client", "YouTube sign-in" and "YouTube Analytics access" should all be green.
 
 ## 6. Switch posting on
 Open `config/config.yaml` and under `poster:` set:
