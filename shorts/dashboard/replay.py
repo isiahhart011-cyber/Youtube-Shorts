@@ -36,6 +36,37 @@ def feed_from_log(log_path: Path, job_id: int) -> list[dict]:
     return items
 
 
+def clean_feed(items: list[dict], root: str) -> list[dict]:
+    """Turn a job.log built over several resumed runs into one clean pass through the pipeline.
+
+    Starts at the last "running ingest", drops "already done, skipping" lines and repeated stage starts,
+    and shows claude_code questions as "asking Claude" under the stage that asked.
+    """
+    starts = [i for i, f in enumerate(items) if f["agent"] == "pipeline" and f["message"].endswith("running ingest")]
+    items = items[starts[-1]:] if starts else items
+    out: list[dict] = []
+    stage = None
+    for f in items:
+        msg = f["message"].replace(root.rstrip("/") + "/", "")
+        m = re.search(r"running (\w+)$", msg)
+        if f["agent"] == "pipeline" and m:
+            if m.group(1) == stage:
+                continue
+            stage = m.group(1)
+        elif "already done, skipping" in msg or (f["level"] == "ERROR" and "waiting for Claude Code" in msg):
+            continue
+        elif msg.startswith("waiting for Claude Code to answer"):
+            name = re.sub(r"-[0-9a-f]+\.md$", "", msg.rsplit("/", 1)[-1])
+            f = {**f, "agent": stage or "eddie"}
+            msg = f"asking Claude: {name} (answered from your Claude plan, no API key)"
+        out.append({**f, "message": msg})
+    if out:
+        t0 = out[0]["t"]
+        for f in out:
+            f["t"] = round(f["t"] - t0, 3)
+    return out
+
+
 def export_replay(settings: Settings, job_id: int, out: Path, source_title: str | None = None) -> Path:
     """Write the replay bundle for `job_id` into `out` and return the path of its index.html."""
     from fastapi.testclient import TestClient
@@ -69,7 +100,7 @@ def export_replay(settings: Settings, job_id: int, out: Path, source_title: str 
         if srt.status_code == 200:
             (media / f"clip-{cid}.srt").write_text(srt.text, encoding="utf-8")
 
-    feed = feed_from_log(settings.job_dir(job_id) / "job.log", job_id)
+    feed = clean_feed(feed_from_log(settings.job_dir(job_id) / "job.log", job_id), str(settings.root))
     health.update({"mode": "replay", "poster": "dry run (replay)"})
     bundle = {"health": health, "job": job, "captions": captions, "feed": feed,
               "quota": state.get("quota", {}), "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}

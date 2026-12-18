@@ -83,11 +83,24 @@ def pick_whisper(model: str, device: str) -> tuple[str, str, str]:
     return model, device, "float16" if device == "cuda" else "int8"
 
 
+def read_wav_16k(path: Path):
+    """The 16 kHz mono 16-bit WAV that Ingest extracts, as float32 samples in [-1, 1]."""
+    import wave
+
+    import numpy as np
+    with wave.open(str(path), "rb") as w:
+        if w.getframerate() != 16000 or w.getnchannels() != 1 or w.getsampwidth() != 2:
+            raise ValueError(f"{path.name}: expected 16 kHz mono 16-bit WAV")
+        data = w.readframes(w.getnframes())
+    return np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
+
+
 def transcribe(audio: Path, model_name: str, device: str, language: str | None) -> dict[str, Any]:
     """Run faster-whisper with word timestamps and VAD."""
     from faster_whisper import WhisperModel
     model = WhisperModel(model_name, device=device, compute_type="float16" if device == "cuda" else "int8")
-    segs, info = model.transcribe(str(audio), word_timestamps=True, vad_filter=True, language=language or None)
+    # Pass samples, not a path: faster-whisper's own decoder breaks on some PyAV versions.
+    segs, info = model.transcribe(read_wav_16k(audio), word_timestamps=True, vad_filter=True, language=language or None)
     segments = []
     for seg in segs:
         words = [{"start": round(w.start, 3), "end": round(w.end, 3), "word": w.word.strip(), "prob": round(w.probability, 3)}
