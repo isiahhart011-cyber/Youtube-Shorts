@@ -85,6 +85,8 @@ Answers are cached, so each question is asked once. Ask Claude Code: "run Eddie 
 
 ## 4. Google Cloud and YouTube setup
 
+Click-by-click guide: [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md). Short version:
+
 1. Go to https://console.cloud.google.com/ and create a project.
 2. **APIs & Services → Library**: enable **YouTube Data API v3** (and later **YouTube Analytics API** for the Analyst).
 3. **APIs & Services → OAuth consent screen**: choose **External**, fill in the app name and your email, and add yourself under **Test users**.
