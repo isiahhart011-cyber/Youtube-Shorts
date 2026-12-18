@@ -85,8 +85,11 @@ def doctor() -> None:
         raise typer.Exit(1)
     missing_rights = [src.name for src in s.sources if not src.rights]
     line(not missing_rights, "Source rights", "every source has rights" if not missing_rights else f"missing on: {', '.join(missing_rights)}")
-    line(bool(s.anthropic_api_key), "ANTHROPIC_API_KEY",
-         "set" if s.anthropic_api_key else "not set in .env (needed unless clip_selector.mode is local)")
+    if s.llm.provider == "claude_code":
+        line(True, "LLM", "Claude Code answers questions in data/jobs/<id>/claude_inbox (no API key needed)")
+    else:
+        line(bool(s.anthropic_api_key), "ANTHROPIC_API_KEY",
+             "set" if s.anthropic_api_key else "not set in .env (needed unless clip_selector.mode is local or llm.provider is claude_code)")
     line((s.secrets_dir / "client_secret.json").exists(), "YouTube OAuth client", "secrets/client_secret.json (README step 4)")
     line((s.secrets_dir / "token.json").exists(), "YouTube sign-in", "secrets/token.json (run `shorts auth youtube`)")
     fonts = list((s.root / "assets" / "fonts").glob("*.[ot]tf"))

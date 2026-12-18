@@ -29,3 +29,10 @@ class StageError(ShortsError):
     def __str__(self) -> str:
         head = f"[{self.stage}] job {self.job_id}: {self.message}" if self.job_id is not None else f"[{self.stage}] {self.message}"
         return head if not self.hint else f"{head}\nHint: {self.hint}"
+
+
+class ClaudeAnswerNeeded(StageError):
+    """llm.provider is claude_code and a question is waiting in claude_inbox/ for Claude Code to answer.
+
+    Stages must let this propagate (never swallow it into a fallback): the stage is rerun once the answer exists.
+    """

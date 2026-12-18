@@ -67,6 +67,10 @@ class ClipSelectorConfig(_Strict):
 
 
 class LLMConfig(_Strict):
+    # api: call the Claude API with ANTHROPIC_API_KEY.
+    # claude_code: no key; each question is written to data/jobs/<id>/claude_inbox/ for Claude Code
+    # (running in your Claude plan) to answer, then the stage is rerun. See README "Run with Claude Code".
+    provider: Literal["api", "claude_code"] = "api"
     model: str = "claude-sonnet-5-5"
     max_tokens: int = Field(4000, gt=0)
 

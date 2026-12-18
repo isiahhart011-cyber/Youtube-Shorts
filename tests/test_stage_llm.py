@@ -117,3 +117,18 @@ def test_call_json_without_key_fails_clearly(settings, conn):
     (settings.prompts_dir / "unit.md").write_text("x {{a}}")
     with pytest.raises(StageError, match="ANTHROPIC_API_KEY"):
         LLMClient(settings, conn).call_json("unit", {"a": "b"}, Reply)
+
+
+def test_claude_code_provider_writes_question_then_reads_answer(settings, conn):
+    from shorts.core.errors import ClaudeAnswerNeeded
+    settings.llm.provider = "claude_code"
+    (settings.prompts_dir / "unit.md").write_text("Give a title for {{topic}}")
+    llm = LLMClient(settings, conn)
+    with pytest.raises(ClaudeAnswerNeeded) as info:
+        llm.call_json("unit", {"topic": "habits"}, Reply, job_id=7)
+    questions = list((settings.job_dir(7) / "claude_inbox").glob("unit-*.md"))
+    assert len(questions) == 1 and "habits" in questions[0].read_text()
+    answer = settings.job_dir(7) / "llm_cache" / (questions[0].stem + ".json")
+    assert str(answer) in info.value.hint
+    answer.write_text('{"title": "From Claude"}')
+    assert llm.call_json("unit", {"topic": "habits"}, Reply, job_id=7).title == "From Claude"

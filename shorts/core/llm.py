@@ -17,7 +17,7 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
 
 from shorts.core import db
 from shorts.core.config import Settings
-from shorts.core.errors import StageError
+from shorts.core.errors import ClaudeAnswerNeeded, StageError
 from shorts.core.logging import get_logger
 
 log = get_logger("llm")
@@ -136,6 +136,9 @@ class LLMClient:
             except (ValidationError, json.JSONDecodeError):
                 cache_file.unlink()
 
+        if self.settings.llm.provider == "claude_code" and self._send is None:
+            self._ask_claude_code(prompt_name, user, cache_file, schema, job_id)
+
         message = user
         last_error = ""
         for attempt in range(2):
@@ -155,6 +158,25 @@ class LLMClient:
             return data
         raise StageError("llm", job_id, f"Claude's reply to '{prompt_name}' did not match the expected format: {last_error[:500]}",
                          "Rerun the stage; if it keeps failing, check the prompt file or use clip_selector.mode: local.")
+
+    def _ask_claude_code(self, prompt_name: str, user: str, answer_file: Path, schema: Any, job_id: int | None) -> None:
+        """Write the question to claude_inbox/ and stop the stage until the answer file exists."""
+        inbox = answer_file.parent.parent / "claude_inbox"
+        inbox.mkdir(parents=True, exist_ok=True)
+        answer_file.parent.mkdir(parents=True, exist_ok=True)
+        question = inbox / f"{answer_file.stem}.md"
+        try:
+            json_schema = json.dumps(TypeAdapter(schema).json_schema(), indent=1)
+        except Exception:  # noqa: BLE001 - the schema is a hint only
+            json_schema = "(see the prompt)"
+        question.write_text(
+            f"# Question for Claude: {prompt_name}\n\n"
+            f"Write your answer as JSON only to:\n`{answer_file}`\n\n"
+            f"## System\n{SYSTEM}\n\n## JSON schema\n```json\n{json_schema}\n```\n\n## Prompt\n{user}\n",
+            encoding="utf-8")
+        log.info("waiting for Claude Code to answer %s", question)
+        raise ClaudeAnswerNeeded("llm", job_id, f"Question '{prompt_name}' is waiting for Claude Code: {question}",
+                                 f"Answer it by writing JSON to {answer_file}, then rerun this stage.")
 
     def _usage(self, job_id: int | None, prompt: str, tin: int, tout: int, cached: bool) -> None:
         if self.conn is not None:
