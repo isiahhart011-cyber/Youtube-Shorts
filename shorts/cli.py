@@ -276,6 +276,20 @@ def dashboard(host: str = typer.Option("127.0.0.1", "--host", help="Address to l
     uvicorn.run(create_app(s), host=host, port=port, log_level="warning")
 
 
+@app.command("export-replay")
+def export_replay_cmd(job: int = typer.Option(..., "--job", help="Job to export"),
+                      out: Path = typer.Option(Path("data/replay"), "--out", help="Folder for index.html + replay/"),
+                      title: str = typer.Option(None, "--title", help="Source title to show")) -> None:
+    """Export a finished job as a static Eddie page that replays the real run (feed, pipeline, clips)."""
+    from shorts.dashboard.replay import export_replay
+    try:
+        s = settings()
+    except ShortsError as exc:
+        fail(exc)
+    index = export_replay(s, job, out, title)
+    console.print(f"Replay written to [cyan]{index}[/]; publish the folder (index.html + replay/) as one page.")
+
+
 @auth_app.command("youtube")
 def auth_youtube() -> None:
     """Sign in to YouTube in your browser and save secrets/token.json."""
