@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from shorts.core import db
-from shorts.core.errors import StageError
+from shorts.core.errors import ClaudeAnswerNeeded, StageError
 from shorts.core.models import Job
 from shorts.core.stage import Stage, StageContext, read_json, write_json_atomic
 from shorts.stages.clip_selector.fallback import loudness_per_second, pick_windows
@@ -41,6 +41,8 @@ class ClipSelectorStage(Stage):
         if s.clip_selector.mode == "llm":
             try:
                 picks = self._llm_pick(job, ctx, segments, chunks)
+            except ClaudeAnswerNeeded:
+                raise
             except StageError as exc:
                 self.log.warning("job %s: LLM clip selection failed (%s); using the local fallback", job.id, exc.message)
                 picks = []

@@ -45,6 +45,7 @@ clip_selector:
   max_clips_per_source: 3
 
 llm:
+  provider: api                      # api (needs ANTHROPIC_API_KEY) | claude_code (Claude Code answers, no key)
   model: claude-sonnet-5-5
   max_tokens: 4000
 

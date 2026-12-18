@@ -160,7 +160,7 @@ def create_app(settings: Settings, start_worker: bool = True) -> FastAPI:
         p = settings.poster
         return {"mode": "live", "channel": settings.channel.name, "niche": settings.channel.niche,
                 "poster": "dry run" if p.dry_run else f"live ({p.privacy})",
-                "llm": bool(settings.anthropic_api_key) or settings.clip_selector.mode == "local",
+                "llm": bool(settings.anthropic_api_key) or settings.clip_selector.mode == "local" or settings.llm.provider == "claude_code",
                 "youtube_signed_in": (settings.secrets_dir / "token.json").exists(),
                 "auto_approve": settings.review.auto_approve, "agents": AGENTS, "stages": STAGE_ORDER}
 

@@ -36,3 +36,25 @@ def test_full_pipeline(settings, conn, monkeypatch):
     up = conn.execute("SELECT status FROM uploads WHERE clip_id=?", (c.id,)).fetchone()
     assert up["status"] == "dry_run"
     assert llm.calls.count("topics") == 1  # nothing upstream re-ran
+
+
+def test_export_replay_bundle(settings, conn, monkeypatch, tmp_path):
+    import json
+    from shorts.dashboard.replay import export_replay
+    from shorts.core.logging import setup_logging
+    setup_logging()
+    video = make_video(settings.data_dir / "inbox" / "talk.mp4", seconds=40)
+    write_srt(video.with_suffix(".srt"), 40)
+    llm = fake_llm()
+    monkeypatch.setattr("shorts.core.stage.StageContext.get_llm", lambda self, job=None: llm)
+    run_pipeline(settings, conn=conn)
+    index = export_replay(settings, 1, tmp_path / "out", "My talk")
+    bundle = json.loads((tmp_path / "out" / "replay" / "replay.json").read_text())
+    assert index.exists() and "makeReplay" in index.read_text()
+    assert bundle["job"]["title"] == "My talk" and bundle["health"]["mode"] == "replay"
+    clip = bundle["job"]["clips"][0]
+    assert clip["video_url"] == f"replay/clip-{clip['id']}.mp4" and (tmp_path / "out" / clip["video_url"]).exists()
+    assert bundle["captions"][str(clip["id"])]["lines"]
+    agents = {f["agent"] for f in bundle["feed"]}
+    assert {"pipeline", "editor"} <= agents, agents
+    assert any("running clip_selector" in f["message"] for f in bundle["feed"])

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eddie the Editor</title>
-<meta name="claude:search" content="Eddie the Editor is a control room for a YouTube Shorts agent pipeline. Paste a video link and watch six agents download, pick clips, edit them to 9:16 with captions, write titles and hashtags, check quality and post. Dark neon mission-control dashboard with agent cards, pipeline lanes, a live activity terminal and a gallery of ready-to-post vertical clips with a large player that shows the burned-in captions beside a synced caption list and the post caption.">
+<meta name="claude:search" content="Eddie the Editor is a control room for a YouTube Shorts agent pipeline. Paste a video link and watch six agents download, pick clips, edit them to 9:16 with captions, write titles and hashtags, check quality and post. Dark neon mission-control dashboard with agent cards, pipeline lanes, a live activity terminal and a gallery of ready-to-post vertical clips with a large player that shows the burned-in captions beside a synced caption list and the post caption. It can also replay a real run: the activity feed and pipeline play back from the run log and the real rendered clips play in the gallery.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -463,6 +463,54 @@ function makeDemo(){
   };
 }
 
+/* ---------------- replay engine (a real run exported with `shorts export-replay`) ---------------- */
+function makeReplay(B){
+  const ORDER=AGENTS.map(a=>a.id), J=B.job, feedAll=B.feed||[];
+  const S={feed:[],seq:0,stages:{},cur:null,done:false,edits:{}};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const total=feedAll.length?feedAll.at(-1).t:1, scale=Math.max(1,total/55);
+  const doneAt=n=>S.stages[n]==='done';
+  function view(){
+    const sel=doneAt('clip_selector'),ed=doneAt('editor'),md=doneAt('metadata'),rv=doneAt('reviewer');
+    const clips=!sel?[]:J.clips.map(c=>{const e=S.edits[c.id]||{};return{...c,
+      video_url:ed?c.video_url:null,thumb_url:ed?c.thumb_url:null,
+      title:md?(e.title??c.title):null,description:md?(e.description??c.description):null,hashtags:md?c.hashtags:[],title_alternatives:md?c.title_alternatives:[],
+      checks:rv?c.checks:{},status:e.status||(rv?c.status:md?'described':ed?'rendered':'selected'),review_note:e.note||c.review_note}});
+    return{...J,status:S.done?J.status:'running',stages:{...S.stages},error:null,clips};
+  }
+  async function play(){
+    S.feed=[];S.stages={};S.done=false;S.edits={};S.cur=J.id;
+    let prev=0;
+    for(const f of feedAll){
+      await sleep(Math.min(2200,Math.max(140,(f.t-prev)*1000/scale)));prev=f.t;
+      const m=/running (\w+)/.exec(f.message);
+      if(f.agent==='pipeline'&&m&&ORDER.includes(m[1])){ORDER.forEach(n=>{if(S.stages[n]==='running')S.stages[n]='done'});S.stages[m[1]]='running';S.stage=m[1]}
+      S.feed.push({...f,seq:++S.seq});
+    }
+    ORDER.forEach(n=>{if(J.stages[n])S.stages[n]=J.stages[n];else if(S.stages[n]==='running')S.stages[n]='done'});
+    S.done=true;S.cur=null;S.stage=null;
+    S.feed.push({seq:++S.seq,at:new Date().toISOString().slice(0,19)+'Z',level:'INFO',agent:'eddie',job_id:J.id,message:`replay finished: ${J.clips.length} real clips ready below`});
+  }
+  setTimeout(play,600);
+  const find=id=>J.clips.find(c=>c.id===id);
+  const ed=id=>(S.edits[id]=S.edits[id]||{});
+  const say=(agent,message)=>S.feed.push({seq:++S.seq,at:new Date().toISOString().slice(0,19)+'Z',level:'INFO',agent,job_id:J.id,message});
+  return{
+    replay:true,
+    health:async()=>({...B.health,mode:'replay',agents:AGENTS}),
+    state:async()=>({jobs:[view()],worker:{busy:!S.done,current_job:S.cur,current_stage:S.stage,queued:[]},quota:B.quota||{uploads_used:0,uploads_limit:10}}),
+    activity:async a=>S.feed.filter(f=>f.seq>a),
+    submit:async()=>{throw new Error('This page replays a real run. To cut a new video, run Eddie on your computer or ask Claude in the project.')},
+    rerun:async()=>{if(S.done){say('eddie','replaying the run from the start');play()}return{queued:true}},
+    approve:async id=>{ed(id).status='approved';say('reviewer',`clip ${id} approved by you`);return find(id)},
+    reject:async(id,n)=>{ed(id).status='rejected';ed(id).note=n;say('reviewer',`clip ${id} rejected by you: ${n}`);return find(id)},
+    edit:async(id,b)=>{if(b.title!=null)ed(id).title=b.title;if(b.description!=null)ed(id).description=b.description;return find(id)},
+    captions:async id=>B.captions[String(id)]||{lines:[],text:''},
+    srt:id=>`replay/clip-${id}.srt`,
+    post:async()=>{throw new Error('Posting is off in the replay. Download the clip and post it, or run Eddie on your computer.')},
+  };
+}
+
 /* ---------------- UI ---------------- */
 let api=live, state={jobs:[],worker:{}}, sel=null, lastSeq=0, feed=[], clipSig={};
 
@@ -619,7 +667,7 @@ async function openViewer(id){
   $('#vTitle').textContent=c.title||c.hook_line||'Untitled clip';
   const st=$('#vStatus');st.className='status '+c.status;st.textContent=c.status.replace('_',' ');
   $('#vLines').innerHTML=cap.lines.length?cap.lines.map((l,i)=>`<button type="button" data-i="${i}"><span>${fmt(l.start)}</span>${esc(l.text)}</button>`).join(''):'<div style="color:var(--dim)">Captions appear here once the Editor has rendered this clip.</div>';
-  const srt=$('#vSrt');srt.style.display=(cap.demo||!cap.lines.length)?'none':'';srt.href=`/media/clips/${id}/captions.srt`;
+  const srt=$('#vSrt');srt.style.display=(cap.demo||!cap.lines.length)?'none':'';srt.href=api.srt?api.srt(id):`/media/clips/${id}/captions.srt`;
   $('#vPost').textContent=postText(c)||'Written by the Metadata Writer after editing.';
   $('#vWhy').innerHTML=`<h3>Why Eddie picked it <span style="color:var(--mute);font-weight:500">score ${c.score.toFixed(2)} · ${c.duration}s</span></h3>${esc(c.reason)}`;
   const SIG=[['hook','Hook (first 3s)'],['curiosity','Curiosity'],['emotion','Emotion'],['payoff','Payoff'],['shareability','Shareability']];
@@ -652,8 +700,11 @@ document.querySelectorAll('.rail a').forEach(a=>a.addEventListener('click',()=>{
 (async function boot(){
   let h=null;
   try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),2500);const r=await fetch('/api/health',{signal:ctl.signal});if(r.ok){const j=await r.json();if(j.mode==='live')h=j}}catch(e){}
-  if(!h){api=makeDemo();h=await api.health();$('#demoNote').hidden=false;$('#demoBar').hidden=false}
-  $('#mode').textContent=h.mode==='live'?'Live':'Demo';$('#modeDot').className='dot '+(h.mode==='live'?'live':'demo');
+  if(!h){let b=null;try{const r=await fetch('replay/replay.json');if(r.ok)b=await r.json()}catch(e){}
+    if(b){api=makeReplay(b);h=await api.health();const bar=$('#demoBar');bar.hidden=false;
+      bar.innerHTML=`<b>Real run replay.</b> Eddie cut these Shorts from <b>${esc(b.job.title)}</b>: real footage, real captions, picked by Claude. The activity feed and pipeline below replay the actual run log.`}
+    else{api=makeDemo();h=await api.health();$('#demoNote').hidden=false;$('#demoBar').hidden=false}}
+  $('#mode').textContent=h.mode==='live'?'Live':h.mode==='replay'?'Replay':'Demo';$('#modeDot').className='dot '+(h.mode==='live'?'live':'demo');
   $('#poster').textContent=h.poster;$('#channel').textContent=h.channel;
   await tick();setInterval(tick,1500);
 })();

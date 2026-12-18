@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from shorts.core import db
-from shorts.core.errors import StageError
+from shorts.core.errors import ClaudeAnswerNeeded, StageError
 from shorts.core.models import Job
 from shorts.core.stage import Stage, StageContext, read_json
 from shorts.stages.reviewer import checks as checks_mod
@@ -33,6 +33,8 @@ class ReviewerStage(Stage):
                 verdict = v.verdict
                 results["llm"] = {"ok": v.verdict != "fail", "detail": f"{v.verdict}: {'; '.join(v.issues) or 'no issues'}",
                                   "suggested_title": v.suggested_title}
+            except ClaudeAnswerNeeded:
+                raise
             except StageError as exc:
                 self.log.warning("clip %s: LLM review unavailable (%s); a human must review it", clip.id, exc.message)
                 results["llm"] = {"ok": True, "detail": f"skipped: {exc.message}"}

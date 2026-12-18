@@ -66,7 +66,26 @@ Open `.env` (created by `shorts init`) and set `ANTHROPIC_API_KEY=`. Create a ke
 
 Without a key the Clip Selector falls back to its local picker, but metadata and the LLM review need the key.
 
+### Or: no API key, run Eddie inside Claude Code (uses your Claude plan)
+
+Set `llm.provider: claude_code` in `config/config.yaml`. Then every LLM question (clip topics, exact clip times, scores,
+titles/descriptions/hashtags, review) is written to `data/jobs/<id>/claude_inbox/<name>-<hash>.md` and the stage stops with
+"waiting for Claude Code". Claude Code reads the question, writes its JSON answer to the path named in the file
+(`data/jobs/<id>/llm_cache/<name>-<hash>.json`), and reruns the pipeline (`uv run shorts run --job <id>`; finished stages are skipped).
+Answers are cached, so each question is asked once. Ask Claude Code: "run Eddie on data/inbox/<video> and answer his questions".
+
+### Which keys Eddie needs
+
+| Task | Needs |
+|---|---|
+| Download, transcribe, cut, reframe, captions | nothing (FFmpeg + a one-time speech-to-text model download from huggingface.co) |
+| Pick clips, write titles/hashtags, review | `ANTHROPIC_API_KEY`, **or** `llm.provider: claude_code` |
+| Post to YouTube | Google Cloud OAuth client (`secrets/client_secret.json`) + one sign-in (`shorts auth youtube`), see section 4 |
+| Discord review pings (optional) | `DISCORD_WEBHOOK_URL` |
+
 ## 4. Google Cloud and YouTube setup
+
+Click-by-click guide: [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md). Short version:
 
 1. Go to https://console.cloud.google.com/ and create a project.
 2. **APIs & Services → Library**: enable **YouTube Data API v3** (and later **YouTube Analytics API** for the Analyst).
